@@ -69,7 +69,7 @@ A reference implementation of "detection-as-code with AI in the loop" that other
 - Mutation and evasion testing of rules (do small variants of the attack still trigger?)
 - Log schema drift tests, query cost/performance checks
 - Sigma correlation rules; rule health dashboard (age, noise, last validated)
-- Agent runs behind **Agent Firewall** (Project 1) because threat reports are untrusted input
+- Agent runs behind **MCP Bulwark** (Project 1) because threat reports are untrusted input
 
 ## Key capabilities
 
@@ -114,7 +114,7 @@ A reference implementation of "detection-as-code with AI in the loop" that other
 
 - **R1 Circular tests.** The agent writes a rule *and* the fixtures that make it pass. *Mitigation:* require non-synthetic true-positive fixtures for promotion; true negatives come from an independent benign baseline; mutation testing.
 - **R2 Dataset licensing** for public telemetry. *Mitigation:* review each dataset's license; store pointers + fetch scripts instead of copies where needed.
-- **R3 Prompt injection** through threat reports, which are untrusted web content. *Mitigation:* sandboxed agent tools, no write access to CI config, and later Agent Firewall.
+- **R3 Prompt injection** through threat reports, which are untrusted web content. *Mitigation:* sandboxed agent tools, no write access to CI config, and later MCP Bulwark.
 - **R4 Lab cost and complexity** (Windows VMs). *Mitigation:* start with public datasets; add the lab in v0.2.
 - **Q1** Fixtures in native log format (Sysmon/EVTX-as-JSON) or normalized (ECS/OCSF)?
 - **Q2** Which backends first? (Recommendation: Elasticsearch ES|QL or Lucene + Splunk SPL.)

@@ -260,7 +260,7 @@ Rule set integrity (a malicious rule can **blind** the SOC) · CI secrets and th
 ### 7.2 Threats (STRIDE starter)
 | ID | Component | STRIDE | Threat | Mitigation (draft) |
 |---|---|---|---|---|
-| T-01 | Agent input | Tampering | Prompt injection in a threat report steers the agent (for example "add an exclusion for powershell.exe") | Untrusted-content delimiting; mechanical checks on outputs; reviewer checklist flags new exclusions/filters; later Agent Firewall |
+| T-01 | Agent input | Tampering | Prompt injection in a threat report steers the agent (for example "add an exclusion for powershell.exe") | Untrusted-content delimiting; mechanical checks on outputs; reviewer checklist flags new exclusions/filters; later MCP Bulwark |
 | T-02 | Rules | Tampering | A rule with an overly broad filter suppresses real detections (**detection sabotage**) | Diff analysis that highlights `filter`/`not` changes; CODEOWNERS; TP regression on existing fixtures |
 | T-03 | CI | Elevation | Agent PR modifies workflows to exfiltrate secrets | `pull_request` (not `pull_request_target`) for untrusted PRs; path restrictions; no secrets in PR jobs |
 | T-04 | Queries | DoS | Pathological regex (ReDoS) or very expensive queries | Regex linting, query cost checks, backend timeouts |
@@ -307,7 +307,7 @@ Seed: `forge` published as a Python package; reusable GitHub Action for other re
 | M3 | Backend tier + coverage layers + PR comments | Nightly backend run green; layer published |
 | M4 | Agent v0 + eval harness; **v0.1 release** | Eval report published |
 | M5 | Lab automation + backtesting | ≥80% of test/stable rules validated |
-| M6 | Mutation tests + Agent Firewall integration; **v0.2 release** | Robustness report |
+| M6 | Mutation tests + MCP Bulwark integration; **v0.2 release** | Robustness report |
 
 ## 13. Alternatives considered 📝
 Expected ADRs: native vs. normalized fixture format; fast-tier engine; Elasticsearch vs. OpenSearch for the backend tier; agent framework (plain SDK tool loop vs. a framework); fixture storage.
