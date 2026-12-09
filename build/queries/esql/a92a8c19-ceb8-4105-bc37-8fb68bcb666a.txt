@@ -1,1 +1,0 @@
-from * metadata _id, _index, _version | where ends_with(Image, "\\reg.exe") and CommandLine like "* query *" and CommandLine like "*password*" and (CommandLine like "*/f *" or CommandLine like "*-f *") and (CommandLine like "*/s*" or CommandLine like "*-s*")
