@@ -13,6 +13,6 @@ Each task should take under about an hour and be verifiable on its own. Write th
 - [ ] T9: Implement `duplicate_ids`; test (covers AC-9)
 - [ ] T10: Write the five seed rules (`status: experimental`) with references and false-positive notes; `test_seed_rules.py` passes (covers AC-12)
 - [ ] T10a: Add `.github/workflows/test.yml` that fetches the ATT&CK bundle and fails on fetch or hash errors (covers AC-15)
-- [ ] T10b: Write `docs/repo-settings.md` and ask the maintainer to apply the branch ruleset; record the rulesets API output in the PR (covers AC-14)
+- [ ] T10b: Write `docs/repo-settings.md` (ruleset + maintainer-only bypass) and ask the maintainer to apply it; record the rulesets API output in the PR (covers AC-14)
 - [ ] T11: Update README quickstart and DESIGN.md if behavior differs from the design
 - [ ] T12: Demonstrate every acceptance criterion and record the evidence in the PR description
