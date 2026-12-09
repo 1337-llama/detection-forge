@@ -24,6 +24,7 @@ threat report ──► AI agent ──► rule + fixtures ──► CI: lint �
 uv sync                               # Python 3.11+
 uv run python scripts/fetch_attack.py # pinned ATT&CK bundle into .cache/
 uv run forge lint                     # lint rules/ (exit 0 clean, 1 findings, 2 config error)
+uv run forge convert                  # ES|QL, SPL and SQLite queries into build/queries/
 uv run pytest -q
 ```
 

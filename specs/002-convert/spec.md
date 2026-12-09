@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Ready |
+| Status | In progress |
 | Traces to | FR-002, NFR-002, ADR-0001, ADR-0002, ADR-0003 |
 | Milestone | M1 |
 | Depends on | Spec 001 |
