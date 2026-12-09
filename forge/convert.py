@@ -13,10 +13,6 @@ import yaml
 CONFIG_PATH = Path("pipelines/forge.yml")
 OUT_DIR = Path("build/queries")
 CACHE_DIR = Path(".cache/convert")
-_VERSIONED = (
-    "pysigma", "pysigma-backend-elasticsearch", "pysigma-backend-splunk",
-    "pysigma-backend-sqlite", "pysigma-pipeline-windows",
-)
 
 
 class ConfigError(Exception):
@@ -67,13 +63,13 @@ def load_config(path: Path) -> list[Target]:
 
 
 def _versions() -> str:
-    out = []
-    for name in _VERSIONED:
-        try:
-            out.append(f"{name}={metadata.version(name)}")
-        except metadata.PackageNotFoundError:
-            out.append(f"{name}=missing")
-    return ";".join(out)
+    """Versions of every installed pySigma distribution (core, backends, pipelines)."""
+    names = {
+        (d.metadata["Name"] or "").lower(): d.version
+        for d in metadata.distributions()
+        if (d.metadata["Name"] or "").lower().replace("_", "-").startswith("pysigma")
+    }
+    return ";".join(f"{n}={v}" for n, v in sorted(names.items()))
 
 
 def _build_backend(t: Target):

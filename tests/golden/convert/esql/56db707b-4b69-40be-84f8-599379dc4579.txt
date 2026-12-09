@@ -1,0 +1,1 @@
+from * metadata _id, _index, _version | where Channel=="Microsoft-Windows-Sysmon/Operational" and EventID==1 and ends_with(Image, "\\reg.exe") and (CommandLine like "* save *" or CommandLine like "* export *") and (CommandLine like "*hklm\\\\sam*" or CommandLine like "*hkey_local_machine\\\\sam*")
