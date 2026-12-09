@@ -21,7 +21,7 @@ threat report ──► AI agent ──► rule + fixtures ──► CI: lint �
 
 ## Next steps
 1. Review and merge the design PR. That is the Stage 1 approval.
-2. Then build spec 001 (repo skeleton, rule conventions, `forge lint`) task by task, and write specs 002 and 003 to finish milestone M1 (see `DESIGN.md` §15).
+2. Then build spec [001](specs/001-skeleton-lint/spec.md) (repo skeleton, rule conventions, `forge lint`) task by task, and write specs 002 and 003 to finish milestone M1 (see `DESIGN.md` §15).
 
 ## Origin
 This project started in the maintainer's idea hub and moved here with its history. The shared workflow (`docs/WORKFLOW.md`), templates (`templates/`), and hard rules (`CLAUDE.md`) were copied over so this repo stands on its own.
