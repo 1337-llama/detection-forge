@@ -21,10 +21,14 @@ detection:
             - '0x1438'
             - '0x143a'
             - '0x1fffff'
+    # Exact paths only: a directory-wide filter would hide rundll32 + comsvcs.dll
+    # MiniDump and Task Manager dumps, which run from System32.
     filter_system:
-        SourceImage|startswith:
-            - 'C:\Windows\System32\'
-            - 'C:\Windows\SysWOW64\'
+        SourceImage:
+            - 'C:\Windows\System32\csrss.exe'
+            - 'C:\Windows\System32\wininit.exe'
+            - 'C:\Windows\System32\services.exe'
+            - 'C:\Windows\System32\wbem\WmiPrvSE.exe'
     condition: selection and not filter_system
 falsepositives:
     - Security and backup software that reads LSASS memory
