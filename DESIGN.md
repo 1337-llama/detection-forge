@@ -3,8 +3,8 @@
 ## Document control
 | Field | Value |
 |---|---|
-| Status | **In review.** The maintainer approves by merging the design PR; a follow-up commit then sets this to Approved, the ADRs to Accepted, and the project stage to Specs |
-| Version | 1.1 |
+| Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
+| Version | 1.2 |
 | Last updated | 2026-12-09 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
@@ -14,6 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.2 | 2026-12-09 | Approved by the maintainer; ADRs accepted |
 | 1.1 | 2026-12-09 | Review fixes: held-out fixture isolation, label-actor check, wider sabotage check, CI permissions, citations, decisions for maintainer confirmation |
 
 > **How to use this document:** it follows [docs/WORKFLOW.md](docs/WORKFLOW.md) Stage 1. Specs in `specs/` trace to the FR/NFR IDs here. If building shows the design is wrong, change this document or supersede an ADR first.
@@ -426,7 +427,7 @@ If extraction or authoring fails, the agent opens an issue with the validated ex
 
 ## 14. Decision log
 
-All decisions below are **proposed** until the maintainer merges the design PR. The ones that most change the project, and that the maintainer should confirm first, are D-01 (MVP focus), D-05 (Elasticsearch as execution backend), D-06 (agent design) and D-09 (review and sabotage policy).
+All decisions below were approved by the maintainer with the design on 2026-12-09.
 
 | # | Decision | Rationale | ADR | Date |
 |---|---|---|---|---|

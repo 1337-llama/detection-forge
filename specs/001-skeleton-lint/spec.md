@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | In review (becomes Ready when the maintainer approves the design PR and this PR) |
+| Status | Ready |
 | Traces to | FR-001, NFR-002, NFR-003 (CODEOWNERS part), threats T-03 (CODEOWNERS part), T-04 |
 | Milestone | M1 |
 | Depends on | DESIGN.md v1.1 approved |

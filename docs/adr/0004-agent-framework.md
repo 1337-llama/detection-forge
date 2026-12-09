@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (accepted when the maintainer merges the design PR) |
+| Status | Accepted (2026-12-09) |
 | Date | 2026-12-09 |
 | Design sections | DESIGN.md §4.4, §5.7, §8 |
 | Requirements affected | FR-008–012, FR-016, NFR-004, NFR-005 |

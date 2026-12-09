@@ -2,13 +2,13 @@
 
 > Detection engineering run like software engineering. Sigma rules in Git, every rule proven against real attack telemetry in CI, ATT&CK coverage that is measured instead of claimed, and an AI agent that turns threat reports into tested, reviewable detection PRs.
 
-**Theme:** AI for Security · **Stage:** 1: Design (in review)
+**Theme:** AI for Security · **Stage:** 3: Build
 
 ## Documents
 | Doc | Status | What it is |
 |---|---|---|
 | [IDEA.md](IDEA.md) | Ready for design | Problem, goals, MVP focus, stress test, success metrics |
-| [DESIGN.md](DESIGN.md) | In review (v1.1) | Requirements, architecture, threat model, AI design, milestones and spec backlog. Decisions in [docs/adr](docs/adr/) |
+| [DESIGN.md](DESIGN.md) | Approved (v1.2) | Requirements, architecture, threat model, AI design, milestones and spec backlog. Decisions in [docs/adr](docs/adr/) |
 | [CLAUDE.md](CLAUDE.md) | Active | Project context and guardrails for Claude |
 
 ## The core idea in one picture
@@ -20,8 +20,8 @@ threat report ──► AI agent ──► rule + fixtures ──► CI: lint �
 ```
 
 ## Next steps
-1. Review and merge the design PR. That is the Stage 1 approval.
-2. Then build spec [001](specs/001-skeleton-lint/spec.md) (repo skeleton, rule conventions, `forge lint`) task by task, and write specs 002 and 003 to finish milestone M1 (see `DESIGN.md` §15).
+1. Build spec [001](specs/001-skeleton-lint/spec.md) (repo skeleton, rule conventions, `forge lint`) task by task.
+2. Write specs 002 and 003 to finish milestone M1 (see `DESIGN.md` §15).
 
 ## Origin
 This project started in the maintainer's idea hub and moved here with its history. The shared workflow (`docs/WORKFLOW.md`), templates (`templates/`), and hard rules (`CLAUDE.md`) were copied over so this repo stands on its own.
