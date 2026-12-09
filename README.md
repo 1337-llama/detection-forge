@@ -21,6 +21,9 @@ threat report ──► AI agent ──► rule + fixtures ──► CI: lint �
 
 ## Next steps
 1. Edit `IDEA.md`: choose the MVP technique focus and add maintainer notes from your detection experience.
-2. Ask Claude to stress-test the idea (prompt in [docs/WORKFLOW.md](../docs/WORKFLOW.md#stage-0-idea)).
+2. Ask Claude to stress-test the idea (prompt in [docs/WORKFLOW.md](docs/WORKFLOW.md#stage-0-idea)).
 3. Start the design at §1–§2 (Requirements).
 4. Early ADRs to write: **fixture format (native vs. normalized)** and **fast-tier evaluation engine**.
+
+## Origin
+This project started in the maintainer's idea hub and moved here with its history. The shared workflow (`docs/WORKFLOW.md`), templates (`templates/`), and hard rules (`CLAUDE.md`) were copied over so this repo stands on its own.
