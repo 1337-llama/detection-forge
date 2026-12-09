@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Detection Forge CI summary",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "commit", "lint", "convert"],
+  "properties": {
+    "version": {"const": 1},
+    "commit": {"type": "string", "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"},
+    "lint": {
+      "type": "object", "additionalProperties": false, "required": ["ok", "findings"],
+      "properties": {
+        "ok": {"type": "boolean"},
+        "error": {"type": ["string", "null"], "maxLength": 2000},
+        "findings": {"type": "array", "maxItems": 5000, "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["file", "code", "path", "message"],
+          "properties": {
+            "file": {"type": "string", "maxLength": 300},
+            "code": {"type": "string", "pattern": "^DF[0-9]{3}$"},
+            "path": {"type": "string", "maxLength": 300},
+            "message": {"type": "string", "maxLength": 2000}
+          }}}
+      }
+    },
+    "convert": {
+      "type": "object", "additionalProperties": false, "required": ["ok", "results"],
+      "properties": {
+        "ok": {"type": "boolean"},
+        "error": {"type": ["string", "null"], "maxLength": 2000},
+        "results": {"type": "array", "maxItems": 20000, "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["rule_id", "file", "target", "ok"],
+          "properties": {
+            "rule_id": {"type": "string", "maxLength": 64},
+            "file": {"type": "string", "maxLength": 300},
+            "target": {"type": "string", "maxLength": 40},
+            "ok": {"type": "boolean"},
+            "query_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "error": {"type": "string", "maxLength": 2000}
+          }}}
+      }
+    }
+  }
+}

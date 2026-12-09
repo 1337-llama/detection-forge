@@ -1,0 +1,45 @@
+import re
+from pathlib import Path
+
+import yaml
+
+WF = Path(__file__).resolve().parents[2] / ".github" / "workflows"
+
+
+def load(name):
+    data = yaml.safe_load((WF / name).read_text())
+    data["on"] = data.pop(True, data.get("on"))  # YAML 1.1 parses `on` as True
+    return data
+
+
+def uses(data):
+    return [s["uses"] for j in data["jobs"].values() for s in j["steps"] if "uses" in s]
+
+
+def test_all_actions_pinned_to_sha():  # AC-8
+    for f in WF.glob("*.yml"):
+        for u in uses(load(f.name)):
+            assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", u), f"{f.name}: {u}"
+
+
+def test_ci_is_read_only_pull_request():  # AC-1
+    ci = load("ci.yml")
+    assert set(ci["on"]) == {"pull_request"}
+    assert ci["permissions"] == {"contents": "read"}
+    assert "secrets." not in (WF / "ci.yml").read_text()
+
+
+def test_comment_job_never_runs_pr_code():  # AC-4
+    c = load("comment.yml")
+    assert set(c["on"]) == {"workflow_run"}
+    assert c["permissions"] == {}
+    job = c["jobs"]["comment"]
+    assert job["permissions"] == {"actions": "read", "pull-requests": "write"}
+    checkout = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["ref"] == "${{ github.event.repository.default_branch }}"
+    text = (WF / "comment.yml").read_text()
+    assert "head_sha }}" not in text.split("run: |", 1)[0].split("checkout@", 1)[1]
+    # untrusted event values reach the shell only through env, never inline
+    run_block = text.split("run: |", 1)[1]
+    assert "${{" not in run_block
+    assert "pull_requests" not in text

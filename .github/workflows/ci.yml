@@ -1,0 +1,49 @@
+name: ci
+
+# Runs PR code with read-only permissions and no secrets (DESIGN.md §11, T-03).
+# The PR comment is posted by comment.yml, which never runs PR code.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/attack
+          key: attack-${{ hashFiles('forge/data/attack.lock') }}
+      - run: uv sync --locked
+      - run: uv run python scripts/fetch_attack.py
+      - name: Lint
+        id: lint
+        continue-on-error: true
+        run: |
+          mkdir -p build
+          uv run forge lint --format json rules/ > build/lint.json
+      - name: Convert
+        id: convert
+        continue-on-error: true
+        run: uv run forge convert
+      - name: Summarize
+        if: always()
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: uv run forge summarize --commit "$HEAD_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: summary
+          path: build/summary.json
+          retention-days: 7
+      - name: Fail if lint or convert failed
+        if: steps.lint.outcome != 'success' || steps.convert.outcome != 'success'
+        run: exit 1

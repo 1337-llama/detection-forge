@@ -77,3 +77,17 @@ def test_manifest_deterministic(repo):  # AC-7
     first = (repo / "build/queries/manifest.json").read_bytes()
     run(repo, "--no-cache")
     assert (repo / "build/queries/manifest.json").read_bytes() == first
+
+
+def test_stale_outputs_removed(repo):
+    run(repo)
+    stale = repo / "build/queries/esql/deadbeef.txt"
+    stale.write_text("old")
+    run(repo)
+    assert not stale.exists()
+
+
+def test_duplicate_ids_are_errors(repo):
+    write_rule(repo, "rules/windows/credential_access/z.yml", VALID_RULE)
+    r = run(repo)
+    assert r.exit_code == 1 and "duplicate rule id" in r.output
