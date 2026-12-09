@@ -1,0 +1,16 @@
+# Tasks 001: Repo skeleton, rule conventions and `forge lint`
+
+Each task should take under about an hour and be verifiable on its own. Write the test before the implementation.
+
+- [ ] T1: Create `pyproject.toml` with deps, `forge/cli.py` with an empty `lint` command, and `tests/unit/test_cli.py` (covers AC-2)
+- [ ] T2: Create the directory layout with placeholder READMEs and `CODEOWNERS`; test in `test_layout.py` (covers AC-1, AC-13)
+- [ ] T3: Add `Finding`, codes, the check runner, and text/JSON output with sorting; test determinism (covers AC-11)
+- [ ] T4: Implement `yaml_parse` and `sigma_schema` with the vendored v2.1.0 schema; invalid-sample tests (covers AC-4)
+- [ ] T5: Implement `pysigma_parse` and `conventions` (required fields, author, UUID); tests (covers AC-3, AC-5)
+- [ ] T6: Implement `forge/attack.py`, `attack.lock`, `scripts/fetch_attack.py`, and the hash check; tests with the mini bundle (covers AC-10)
+- [ ] T7: Implement `attack_tags` and `tactic_tag`; tests (covers AC-6, AC-7)
+- [ ] T8: Implement `regex_safety`; tests with safe and unsafe patterns (covers AC-8)
+- [ ] T9: Implement `duplicate_ids`; test (covers AC-9)
+- [ ] T10: Write the five seed rules with references and false-positive notes; `test_seed_rules.py` passes (covers AC-12)
+- [ ] T11: Update README quickstart and DESIGN.md if behavior differs from the design
+- [ ] T12: Demonstrate every acceptance criterion and record the evidence in the PR description

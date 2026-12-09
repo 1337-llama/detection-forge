@@ -20,7 +20,7 @@ threat report ──► AI agent ──► rule + fixtures ──► CI: lint �
 ```
 
 ## Next steps
-1. Build spec [001](specs/001-skeleton-lint/) (repo skeleton, rule conventions, `forge lint`), task by task.
+1. Build spec [001](specs/001-skeleton-lint/spec.md) (repo skeleton, rule conventions, `forge lint`), task by task.
 2. Write specs 002 and 003 to finish milestone M1 (see `DESIGN.md` §15).
 
 ## Origin
