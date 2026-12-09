@@ -3,95 +3,112 @@
 ## Document control
 | Field | Value |
 |---|---|
-| Status | Draft (seeded; 🌱 = starting material, 📝 = not yet written) |
-| Version | 0.1 |
-| Last updated | 2026-11-25 |
-| Idea brief | [IDEA.md](IDEA.md) |
-| Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles) |
+| Status | **In review.** The maintainer approves by merging the design PR; a follow-up commit then sets this to Approved, the ADRs to Accepted, and the project stage to Specs |
+| Version | 1.1 |
+| Last updated | 2026-12-09 |
+| Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
+| Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
 
 ### Change history
 | Version | Date | Summary |
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
+| 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.1 | 2026-12-09 | Review fixes: held-out fixture isolation, label-actor check, wider sabotage check, CI permissions, citations, decisions for maintainer confirmation |
 
-> **How to use this document:** follow [docs/WORKFLOW.md](docs/WORKFLOW.md) Stage 1. Work through each section's **Questions to resolve** with Claude, replace the seeded material with agreed content, and log decisions in §14.
+> **How to use this document:** it follows [docs/WORKFLOW.md](docs/WORKFLOW.md) Stage 1. Specs in `specs/` trace to the FR/NFR IDs here. If building shows the design is wrong, change this document or supersede an ADR first.
 
 ---
 
-## 1. Context and scope 🌱
+## 1. Context and scope
 
 ### 1.1 Background
-**Sigma** is a vendor-neutral YAML format for log-based detection rules. **pySigma** converts Sigma rules into backend query languages through *backends* (for example Splunk, Elasticsearch) and *processing pipelines* (field mappings, log source transformations). **MITRE ATT&CK** gives technique IDs that rules are tagged with (`attack.t1003.001`). **ATT&CK Navigator** visualizes coverage from a JSON "layer". **Atomic Red Team** provides small, documented tests that emulate individual ATT&CK techniques.
+**Sigma** is a vendor-neutral YAML format for log-based detection rules. The baseline is **Sigma specification v2.1.0** ([tag `v2.1.0`](https://github.com/SigmaHQ/sigma-specification/tree/v2.1.0)); correlation rules and filters were added in v2.0 and refined in v2.1.0 ([change notes](https://github.com/SigmaHQ/sigma-specification/blob/main/other/version-2.0-2.1.md)). **pySigma** (2.x) converts Sigma rules into backend query languages through *backends* and *processing pipelines*. **MITRE ATT&CK** gives technique IDs that rules are tagged with (`attack.t1003.001`); the baseline is **ATT&CK Enterprise v20.1**, read from the `mitre-attack/attack-stix-data` STIX bundle. **ATT&CK Navigator** shows coverage from a JSON layer (**layer format v4.5**). **Atomic Red Team** provides small tests that emulate single techniques.
 
-Detection Forge combines these into a CI-driven pipeline and adds an AI authoring agent constrained by that pipeline.
+Detection Forge combines these into a CI-driven pipeline and adds an AI authoring agent that is held to the same pipeline.
 
 ### 1.2 Scope
-MVP platform scope: **Windows** (Sysmon + Security event log) and **Linux** (auditd), in a focused set of tactics. Cloud log sources (CloudTrail, Entra ID) come later.
+- **MVP (v0.1):** Windows only, **Credential Access (TA0006)**, about 15 rules on two log sources: Sysmon (`windows/process_creation`, `windows/process_access`, `windows/registry_*`, `windows/file_*`) and the Windows Security log (`windows/security`, for example 4662, 4768, 4769).
+- **v0.2:** Linux persistence on auditd, lab automation, backtesting, OpenSearch as a second execution backend.
+- **Later:** cloud log sources (CloudTrail, Entra ID).
+
+Seed technique list (IDs checked against ATT&CK v20.1): T1003.001 LSASS Memory, T1003.002 Security Account Manager, T1003.003 NTDS, T1003.004 LSA Secrets, T1003.006 DCSync, T1558.003 Kerberoasting, T1558.004 AS-REP Roasting, T1555.003 Credentials from Web Browsers, T1555.004 Windows Credential Manager, T1552.001 Credentials In Files, T1552.002 Credentials in Registry, T1552.006 Group Policy Preferences, T1649 Steal or Forge Authentication Certificates.
 
 ### 1.3 Glossary
 | Term | Definition |
 |---|---|
-| Fixture | A file of log events used as test input, labeled with provenance (`lab`, `public-dataset`, `synthetic`) |
+| Fixture | A JSONL file of log events used as test input, with a provenance sidecar (`lab`, `public-dataset`, `synthetic`) |
 | TP / TN case | A test asserting that a rule *does* / *does not* match a fixture |
-| Fast tier | In-process rule evaluation for PR feedback |
-| Backend tier | Execution against a real search engine with converted queries |
-| Validated | A rule with at least one passing TP case on non-synthetic telemetry |
-
-**Questions to resolve**
-1. Confirm the MVP tactic and technique focus. Pick a scope that tells a coherent story, for example "credential access on Windows" end to end.
-2. Which Sigma specification version is the baseline? (`VERIFY:` current version; Sigma v2 added correlation rules.)
+| Benign baseline | A shared, agent-read-only set of benign fixtures used for TN cases |
+| Fast tier | Rule converted with the pySigma SQLite backend and run on in-memory SQLite (ADR-0002) |
+| Backend tier | Rule converted to ES\|QL and run on Elasticsearch in Docker (ADR-0003) |
+| Differential test | The same case run in both tiers; any disagreement fails |
+| Tagged / tested / validated | Coverage levels: a rule carries the tag / has a passing TP / has a passing TP on non-synthetic telemetry |
 
 ---
 
-## 2. Requirements 🌱
+## 2. Requirements
 
-### 2.1 Functional requirements (draft)
+### 2.1 Functional requirements
 | ID | Requirement | Priority | Source |
 |---|---|---|---|
-| FR-001 | `forge lint` shall validate rules against the Sigma schema and project conventions (required metadata, ATT&CK tags, status, references). | MVP | G1 |
-| FR-002 | `forge convert` shall convert each rule with every configured backend and pipeline, failing on errors. | MVP | G2 |
-| FR-003 | `forge test` shall run every rule's TP/TN cases in the fast tier and report per-case results. | MVP | G1 |
-| FR-004 | `forge test --backend` shall load fixtures into an ephemeral backend and run converted queries. | MVP | G1, G2 |
-| FR-005 | CI shall fail when any rule lacks ≥1 TP and ≥1 TN case, or when any case fails. | MVP | G1 |
-| FR-006 | `forge coverage` shall produce an ATT&CK Navigator layer with levels: tagged, tested, validated. | MVP | G3 |
-| FR-007 | CI shall post a PR comment summarizing lint, conversion, test results, and coverage changes. | MVP | G1, G3 |
-| FR-008 | The agent shall accept a threat report (URL, PDF, or text) and produce structured TTP extraction with quoted evidence spans. | MVP | G4 |
-| FR-009 | The agent shall check existing coverage and propose rules only for gaps or improvements. | MVP | G4 |
-| FR-010 | The agent shall iterate draft → lint → convert → test until it passes, or until it reaches an iteration or cost budget. | MVP | G4 |
-| FR-011 | The agent shall open a PR using the agent PR template (rationale, ATT&CK IDs, fixture provenance, FP considerations, trace link). | MVP | G4 |
-| FR-012 | Agent-created rules shall always have `status: experimental`. | MVP | G4, R1 |
+| FR-001 | `forge lint` shall validate rules against the Sigma v2.1.0 JSON schema and project conventions (§5.1), and validate every `attack.*` tag against the pinned ATT&CK bundle. | MVP | G1 |
+| FR-002 | `forge convert` shall convert each rule with every configured backend and pipeline (ES\|QL, Splunk SPL, SQLite), failing on any error. | MVP | G2 |
+| FR-003 | `forge test` shall run every rule's TP/TN cases in the fast tier and report per-case results as JUnit XML. | MVP | G1 |
+| FR-004 | `forge test --backend elastic` shall load fixtures into an ephemeral Elasticsearch index and run the converted ES\|QL queries. | MVP | G1, G2 |
+| FR-005 | CI shall fail when any rule lacks ≥1 TP and ≥1 TN case, when any TN case does not use the benign baseline, or when any case fails. | MVP | G1, R1 |
+| FR-006 | `forge coverage` shall produce an ATT&CK Navigator v4.5 layer with three levels (tagged, tested, validated), a Markdown summary, and a diff against a base ref. | MVP | G3 |
+| FR-007 | CI shall post or update one PR comment summarizing lint, conversion, test results, coverage changes, and sabotage-check findings. | MVP | G1, G3 |
+| FR-008 | The agent shall accept a threat report as text or URL and produce structured TTP extraction (§6.3) in which every behavior carries an evidence quote found verbatim in the report. | MVP | G4 |
+| FR-009 | The agent shall check existing coverage and available log sources, and propose rules only for gaps or improvements. | MVP | G4 |
+| FR-010 | The agent shall iterate draft → lint → convert → test until it passes, or until it reaches an iteration (default 5) or cost budget. | MVP | G4 |
+| FR-011 | The agent shall open a PR using the agent PR template (rationale, ATT&CK IDs, fixture provenance, FP considerations, trace link), or an issue with its extraction when it fails (§8.5). | MVP | G4 |
+| FR-012 | Agent-created rules shall always have `status: experimental`, and agent-created fixtures shall always have provenance `synthetic`. | MVP | G4, R1 |
 | FR-013 | Lab automation shall run selected Atomic Red Team tests and export captured events as fixtures with provenance. | Later | G5 |
 | FR-014 | `forge backtest` shall run rules against a benign baseline and report hit counts as an FP estimate. | Later | G1 |
 | FR-015 | `forge mutate` shall generate attack variants of TP fixtures and report rule robustness. | Later | G1 |
-| FR-016 | An agent evaluation harness shall score the agent against a labeled benchmark set. | MVP | G6 |
+| FR-016 | `forge agent eval` shall score the agent against a labeled benchmark set and write a versioned report (§8.4). | MVP | G6 |
+| FR-017 | `forge sabotage-check` shall flag any change to a rule's `detection` or `logsource` that is not purely additive, any status move to `deprecated`/`unsupported`, and any rule deletion or rename; CI shall block a flagged PR until a CODEOWNER other than the bot account has approved the PR's current head commit. | MVP | T-02 |
+| FR-018 | Rule promotion from `experimental` to `test` shall be rejected by lint unless a test report produced from the same commit shows ≥1 passing TP case on a non-synthetic fixture. | MVP | R1 |
+| FR-019 | `forge test --differential` shall run each case in both tiers and fail on any disagreement. | MVP | G2, stress test |
 
-### 2.2 Non-functional requirements (draft)
+### 2.2 Non-functional requirements
 | ID | Category | Requirement | Measure |
 |---|---|---|---|
-| NFR-001 | Speed | Fast-tier CI under 3 minutes for 50 rules | CI timing |
-| NFR-002 | Reproducibility | Same commit produces the same test results and coverage layer | Rerun comparison |
-| NFR-003 | Security | Agent runs have no access to CI secrets and cannot modify `.github/`, pipelines, or test tooling | Branch protection + CODEOWNERS + path checks |
-| NFR-004 | Cost | Agent cost per report ≤ a configured budget (for example $1) | Token accounting |
-| NFR-005 | Traceability | Every agent PR links to a stored trace of prompts, tool calls, and outputs | PR template check |
-| NFR-006 | Portability | Backend tier runs locally with Docker Compose | Quickstart |
+| NFR-001 | Speed | Fast-tier CI job (lint, convert, fast tests, coverage) finishes in under 3 minutes for 50 rules | CI job timing, tracked per run |
+| NFR-002 | Reproducibility | The same commit produces byte-identical test reports (excluding timestamps) and coverage layers | Two runs compared in CI weekly |
+| NFR-003 | Security | Agent runs and PR jobs have no access to secrets; agent runs cannot modify `.github/`, `pipelines/`, `forge/`, or `tests/benign/`, and cannot read `agent/eval/heldout/` | Path-guard check in CI + CODEOWNERS + `pull_request` trigger only + a test that the agent container cannot open held-out files |
+| NFR-004 | Cost | Agent cost per report ≤ a configured budget (default USD 1.00); runs stop when it is reached | Token accounting in the trace |
+| NFR-005 | Traceability | Every agent PR links to a stored trace of prompts, tool calls, outputs, model ID, and cost | PR template check in CI |
+| NFR-006 | Portability | The backend tier runs locally with one `docker compose up` on a 8 GB RAM machine | Quickstart run in CI nightly |
+| NFR-007 | Backend run time | Backend tier finishes in under 15 minutes for 50 rules | Nightly job timing |
+| NFR-008 | Licensing | Every committed fixture has a license compatible with redistribution recorded in its sidecar; others are pointers | Lint on `provenance.yml` |
 
-**Questions to resolve**
-1. Is the CI time budget realistic once the backend tier is included? Run it nightly or on a PR label?
-2. Should the agent run as a GitHub Action, a local CLI, or both?
-
----
-
-## 3. Users and use cases 📝
-Seed use cases:
-- **UC-01** A detection engineer adds a rule with fixtures, and CI proves it.
-- **UC-02** A log source field rename breaks three rules, and CI catches it before deploy.
-- **UC-03** A threat intel analyst submits a report URL, and the agent opens a PR covering two new techniques.
-- **UC-04** A SOC manager reviews monthly coverage changes (tagged vs. validated).
-- **UC-05** A purple team runs an Atomic test in the lab and the captured telemetry becomes a new fixture (v0.2).
+### 2.3 Resolved questions
+| Question | Answer | Reason |
+|---|---|---|
+| MVP focus | Windows credential access | One coherent story, two log sources, plentiful public telemetry (IDEA.md "MVP focus") |
+| Sigma baseline | Spec v2.1.0 | Latest release tag at design time; includes filters, which the sabotage check needs |
+| Backend tier in the CI budget? | No. Fast tier on every PR; backend tier nightly, on the `backend-test` label, and on any PR that touches `pipelines/` | Keeps NFR-001 while still testing field-mapping changes before merge |
+| Agent as Action or CLI? | Local CLI (`forge agent run`) in v0.1; a `workflow_dispatch` Action in v0.2 | A CLI is easier to sandbox and evaluate; an Action needs an API key in CI, which widens T-03 |
 
 ---
 
-## 4. Architecture 🌱
+## 3. Users and use cases
+
+| ID | Actor | Flow | Requirements |
+|---|---|---|---|
+| UC-01 | Detection engineer | Adds a rule, a TP fixture and a TN case; opens a PR; CI runs lint, convert, fast tests and coverage and comments the result | FR-001–007 |
+| UC-02 | Detection engineer | Renames a field in the Sysmon pipeline; differential and backend tests on the PR show three rules now miss their TP cases | FR-004, FR-019 |
+| UC-03 | Threat intel analyst | Runs `forge agent run --report <url>`; gets a PR covering two new techniques, or an issue explaining why it couldn't | FR-008–012 |
+| UC-04 | SOC manager | Opens the coverage summary on `main` and sees tagged vs. tested vs. validated per technique, and the change since last month | FR-006 |
+| UC-05 | Reviewer | Sees a PR that narrows a rule; CI blocks it, lists the TP cases to check, and unblocks after the CODEOWNER approves the head commit | FR-017 |
+| UC-06 | Maintainer | Promotes a rule to `test`; lint refuses because its only TP fixture is synthetic | FR-018 |
+| UC-07 | Purple team (v0.2) | Runs an Atomic test in the lab; captured telemetry becomes a new `lab` fixture | FR-013 |
+
+---
+
+## 4. Architecture
 
 ### 4.1 System context
 
@@ -100,139 +117,167 @@ flowchart LR
   CTI(["Threat report<br/>(untrusted)"]) --> AG
   subgraph Repo["Git repository"]
     RU["rules/"]
-    TE["tests/ + fixtures"]
+    TE["tests/ + fixtures/"]
+    BL["tests/benign/ (agent read-only)"]
     PI["pipelines/"]
   end
-  subgraph Agent["Authoring agent (sandboxed)"]
-    AG["Agent loop"]
-    TL["Tools: extract · coverage_lookup<br/>draft_rule · draft_fixture · run_forge"]
+  subgraph Agent["Authoring agent (local container, no network except model API)"]
+    AG["Fixed pipeline:<br/>extract → plan → author → validate"]
+    TL["Tools: attack_lookup · coverage_lookup<br/>write_rule · write_fixture · run_forge"]
   end
-  subgraph CI["CI (GitHub Actions)"]
-    LI["lint"] --> CO["convert"] --> FT["fast-tier tests"] --> CV["coverage layer"]
-    BT["backend-tier tests<br/>(Elastic/OpenSearch in Docker)"]
-  end
-  subgraph Lab["Emulation lab (v0.2)"]
-    AR["Atomic Red Team"] --> TEL["Sysmon / auditd capture"]
+  subgraph CI["CI (GitHub Actions, pull_request trigger, no secrets)"]
+    LI["lint + sabotage-check"] --> CO["convert"] --> FT["fast tier (SQLite)"] --> CV["coverage"]
+    BT["backend tier (Elasticsearch)<br/>nightly · label · pipelines/ changes"]
   end
   AG <--> TL
   TL -->|reads| Repo
-  AG -->|opens PR| CI
+  AG -->|branch + PR via bot token| CI
   Repo --> CI
-  TEL -->|export fixtures| TE
   CV --> NAV[("Navigator layer + PR comment")]
-  Human(["Reviewer"]) -->|approve / edit| Repo
+  Human(["Reviewer / CODEOWNER"]) -->|approve / label| Repo
 ```
 
-### 4.2 Proposed repository layout
+### 4.2 Components
+| Component | Responsibility | Detailed in |
+|---|---|---|
+| `forge` CLI (Python package) | lint, convert, test, coverage, sabotage-check, agent commands | §5.1–5.5 |
+| Rule set | Sigma YAML under `rules/windows/credential_access/` | §5.1 |
+| Tests and fixtures | Case files, fixture JSONL, provenance sidecars, benign baseline | §5.6, §6.2 |
+| Pipelines | pySigma processing pipelines and the Elasticsearch index template | §5.3 |
+| CI workflows | Fast job on every PR, backend job on triggers, coverage publish on `main` | §11 |
+| Authoring agent | Fixed four-step pipeline with an LLM inside steps 1–3 | §5.7, §8 |
+| Eval harness | Benchmark set, held-out fixtures, scoring | §8.4 |
+
+### 4.3 Repository layout
 ```
 detection-forge/
-├── rules/<platform>/<tactic>/<slug>.yml        # pure Sigma
-├── tests/<rule-id>/test.yml                    # test cases (see §6.2)
-├── fixtures/<source>/<name>.jsonl              # events + provenance sidecar
-├── pipelines/                                   # pySigma processing pipelines
-├── baselines/                                   # pointers/fetch scripts for benign data
+├── rules/windows/credential_access/<slug>.yml  # pure Sigma
+├── tests/cases/<rule-id>.yml                   # test cases (§6.2)
+├── tests/benign/                               # benign baseline fixtures (agent read-only)
+├── fixtures/<source>/<name>.jsonl              # events
+├── fixtures/<source>/<name>.provenance.yml     # sidecar
+├── fixtures/pointers/<name>.yml                # fetch-on-demand pointers (ADR-0005)
+├── pipelines/                                   # pySigma pipelines + ES index template
 ├── forge/                                       # Python package + CLI
-├── agent/                                       # agent loop, prompts, tools, evals
-├── lab/                                         # IaC for emulation lab (v0.2)
-├── coverage/                                    # generated layers (CI artifacts)
+├── agent/                                       # prompts, schemas, eval/benchmarks
+│   └── eval/heldout/                            # pointers to held-out fixtures (never mounted into the agent)
+├── coverage/                                    # generated (CI artifact, published from main)
+├── docs/adr/
 └── .github/workflows/
 ```
 
-### 4.3 Agent loop
+### 4.4 Agent pipeline
 
 ```mermaid
 sequenceDiagram
   participant U as Analyst
-  participant A as Agent
+  participant P as Pipeline
+  participant L as LLM
   participant T as Forge tools
   participant G as GitHub
-  U->>A: report URL / file
-  A->>T: fetch + sanitize (untrusted)
-  A->>A: extract behaviors → ATT&CK IDs, log sources, evidence quotes
-  A->>T: coverage_lookup(techniques)
-  A->>A: plan: which gaps are detectable with available log sources?
+  U->>P: report URL / text
+  P->>T: fetch + sanitize (untrusted)
+  P->>L: 1. extract behaviors (JSON schema)
+  P->>P: check quotes appear verbatim; validate ATT&CK IDs
+  P->>T: coverage_lookup + log source check
+  P->>L: 2. plan: which gaps are detectable?
   loop until pass or budget exhausted
-    A->>T: draft_rule / draft_fixture
-    A->>T: run_forge(lint, convert, test)
-    T-->>A: errors / failures
+    P->>L: 3. author rule + synthetic fixtures
+    P->>T: run_forge(lint, convert, test)
+    T-->>P: errors / failures
   end
-  A->>G: open PR (template + trace link), status: experimental
+  P->>G: 4. open PR (template + trace) or issue on failure
   G->>G: CI runs independently
 ```
 
-**Questions to resolve**
-1. Should the agent be a single loop or split into specialized steps (extractor → planner → author)? (Recommendation: a fixed pipeline with an LLM inside each step, rather than a free-form autonomous agent. It is more testable, cheaper, and easier to evaluate.)
-2. Does the agent run its own `forge` tools in a container, or rely only on CI?
-
 ---
 
-## 5. Detailed design 📝 (seed notes)
+## 5. Detailed design
 
-### 5.1 Rule conventions
-- Required: `id` (UUID), `title`, `status`, `description`, `references`, `author` (use a project handle, never a personal name), `date`, `tags` (≥1 `attack.tXXXX`), `logsource`, `detection`, `falsepositives`, `level`.
-- Lifecycle: `experimental` (agent or new) → `test` (≥1 validated TP, reviewed) → `stable` (in use, with acceptable measured noise).
+### 5.1 Rule conventions and lint (FR-001, FR-018)
+- Required fields: `id` (UUID v4), `title`, `status`, `description`, `references`, `author` (project handle `detection-forge`, never a personal name), `date`, `tags` (≥1 `attack.tNNNN[.NNN]` that exists in the pinned ATT&CK bundle, plus the tactic tag `attack.credential-access`), `logsource`, `detection`, `falsepositives`, `level`.
+- File name: `<slug>.yml`, slug derived from the title; one rule per file.
+- Lifecycle: `experimental` (agent or new) → `test` (≥1 passing TP on non-synthetic telemetry, reviewed) → `stable` (no FP reports for 30 days and backtest hits recorded, v0.2).
+- Lint stages: YAML parse → Sigma v2.1.0 JSON schema → pySigma rule parse → project conventions → ATT&CK tag check → promotion check (FR-018, which reads the test report produced from the same commit) → regex safety check (T-04: reject nested quantifiers, quantified groups with overlapping alternatives such as `(a|a)+`, and patterns longer than 512 characters; a heuristic, with query timeouts as the backstop).
+- The ATT&CK bundle is pinned by version and SHA-256 in `forge/data/attack.lock` and loaded with `mitreattack-python` (Apache-2.0).
 
-### 5.2 Fast-tier evaluator
-Options: (a) a minimal in-process Sigma matcher over JSON events, supporting the modifiers the rule set actually uses; (b) reuse an existing engine (`VERIFY:` Zircolite (SQLite-based), Chainsaw, and others, including licenses and Sigma feature coverage); (c) convert to a SQL backend and run on DuckDB/SQLite. Decide by ADR. Whatever the choice, the backend tier remains the ground truth.
+### 5.2 Conversion (FR-002)
+- Backends: `pySigma-backend-elasticsearch` (`ESQLBackend` in `sigma.backends.elasticsearch`, 2.2.1), `pysigma-backend-splunk` (SPL), `pySigma-backend-sqlite` (fast tier).
+- Pipelines: `pysigma-pipeline-sysmon` and `pysigma-pipeline-windows` for log source routing, plus a project pipeline in `pipelines/forge_windows.yml` that maps to the native field names used by fixtures (ADR-0001).
+- Conversion runs per rule × backend; output is cached by rule hash + pipeline hash so unchanged rules are not reconverted.
+- pySigma and the backends are LGPL; they are used as unmodified Python dependencies, which is compatible with this project's Apache-2.0 license.
 
-### 5.3 Backend tier
-Docker Compose Elasticsearch or OpenSearch. Ingest fixtures into a per-test index using pipeline field mappings. Run converted queries. Compare hit counts. Clean up afterwards.
+### 5.3 Test tiers (FR-003, FR-004, FR-019)
+**Fast tier (ADR-0002).** For each case: create an in-memory SQLite database, load the fixture JSONL into a table with one column per field, register the backend's runtime functions (REGEXP, CIDR) with `register_sqlite_functions` and `register_cidr` from `sigma.backends.sqlite.runtime` (present in `pySigma-backend-sqlite` 2.3.0), run the converted query, count rows, and compare with `expect`.
 
-### 5.4 Coverage generator
-Parse tags → technique set. For each technique compute: `tagged` (any rule), `tested` (rule with passing TP), `validated` (passing TP on non-synthetic fixture). Emit a Navigator layer (`VERIFY:` current layer format version) with a color scale per level, plus a Markdown summary and a diff against `main`.
+**Backend tier (ADR-0003).** Elasticsearch single node in Docker Compose. Per run: create an index per fixture from the project index template (`pipelines/es_index_template.json`), bulk-load events, refresh, run each converted ES\|QL query through the `_query` API, compare counts, delete the indices.
 
-### 5.5 Agent tools
+**Differential test (FR-019).** Every case runs in both tiers on backend runs. A disagreement fails the run and names the rule, case, and both counts. This catches field-mapping and case-sensitivity mistakes that a single engine hides.
+
+### 5.4 Coverage generator (FR-006)
+- Parse `attack.t*` tags into a technique set. For each technique compute: `tagged` (any rule), `tested` (a rule with a passing TP), `validated` (a passing TP on a non-synthetic fixture).
+- Emit a Navigator **v4.5** layer for domain `enterprise-attack`, ATT&CK version 20, with scores 1/2/3 and a three-color gradient, plus `coverage/summary.md` and a diff against the base ref (techniques that gained or lost a level).
+- Output is deterministic: sorted techniques, no timestamps in the layer body (NFR-002).
+
+### 5.5 Sabotage check (FR-017)
+- Compare old and new versions of every changed rule using pySigma's parsed form. A change is **purely additive** only if it adds a new selection joined by `or`, adds values to a positive selection, or adds references/metadata. Everything else in `detection` or `logsource` is flagged, including: a new `not` branch or filter; values added to a filter; values removed from a selection; a field added to a selection (an extra AND); a tighter modifier (`contains` → `startswith`/`endswith`/exact, adding `|all`); `1 of` → `all of`; any `logsource` change.
+- Also flagged: status moves to `deprecated`/`unsupported`, rule file deletion, and rename (matched by `id`).
+- On any flag the job fails and the PR comment lists the flagged rules and their TP cases. It passes only when the GitHub reviews API shows an approval on the **current head SHA** from a CODEOWNER of `rules/` who is not the bot account. A new push changes the head SHA, so approval must be renewed; no label or bot-writable state can bypass it.
+- **Solo-maintainer PRs.** GitHub does not let a PR author approve their own PR, so a flagged PR opened by the maintainer can't get that approval. For this case only, the gate also passes when the PR author is a non-bot CODEOWNER **and** every commit on the PR has a verified signature from that same account. Agent PRs never qualify, because they are opened and signed by the bot account. The gate records which path it took in the PR comment, and the rule is revisited if a second maintainer joins.
+
+### 5.6 Fixtures, provenance and anti-circularity (R1, FR-005, FR-012, FR-018)
+- Fixture format: JSONL, one Windows event per line, flat native field names (ADR-0001). Importers in `forge/importers/` convert each public source's export shape into this format.
+- Sidecar `provenance.yml`: `source` (`lab` | `public-dataset` | `synthetic`), `origin` (dataset and file, Atomic test GUID, or `agent`), `license` (SPDX ID), `retrieved_at`, `sha256` of the JSONL, `trimmed_from` (original file hash, when excerpted).
+- Storage (ADR-0005): excerpts from Apache-2.0 or MIT-licensed sources are committed (≤ 1 MB per file). Sources with unclear licenses, including OTRF Security-Datasets (its LICENSE file says MIT but its README says GPL-3.0), are stored as pointers with URL + SHA-256 and fetched by `forge fixtures fetch` into a cache before tests.
+- Rules: TP cases may use any provenance, but promotion needs non-synthetic TP (FR-018). TN cases must include ≥1 fixture from `tests/benign/` (FR-005). The agent can't write to `tests/benign/` (NFR-003).
+- Benign baseline v1: benign Windows activity from public datasets, each file labeled with why it is benign. Minimum before M2 exits: ≥ 1,000 Sysmon events covering process creation and process access, and ≥ 500 Security-log events including 4624, 4662, 4768 and 4769.
+- **Held-out fixtures (eval only):** listed as pointers in `agent/eval/heldout/` and fetched only by `forge agent eval` into a cache outside the repo. The agent container mounts a sparse worktree that excludes `agent/eval/` and has no route to that cache; a test asserts the container cannot open them (NFR-003).
+
+### 5.7 Agent tools
 | Tool | Purpose | Safety notes |
 |---|---|---|
-| `fetch_report` | Retrieve and convert a report to text | Output is **untrusted**: strip active content, wrap in delimiters, never executed |
-| `attack_lookup` | Technique metadata from ATT&CK STIX data (for example via `mitreattack-python`) | Read-only, local data |
-| `coverage_lookup` | Existing rules for a technique | Read-only |
-| `draft_rule` / `draft_fixture` | Write files in a scratch worktree | Writes allowed only in `rules/`, `tests/`, `fixtures/` |
-| `run_forge` | lint / convert / test | Sandboxed, no network |
-| `open_pr` | Create a PR through a bot token with minimal scopes | No access to workflow files |
-
-### 5.6 Fixture provenance and anti-circularity (key design point)
-- Every fixture has a sidecar `provenance.yml`: `source` (`lab` | `public-dataset` | `synthetic`), `origin` (dataset name, Atomic test ID, or "agent"), `license`, `captured_at`, `hash`.
-- **Promotion rule:** `experimental` → `test` requires ≥1 TP on non-synthetic telemetry.
-- **TN independence:** TN cases include ≥1 fixture from the shared benign baseline that the agent cannot edit.
-- **Mutation testing (later):** perturb TP fixtures (case changes, argument reordering, renamed binaries) to check that a rule isn't overfit to one sample.
-
-**Questions to resolve**
-1. Which fast-tier option? (ADR)
-2. Store fixtures in Git directly, with Git LFS, or as fetch-on-demand pointers? (Depends on size and licenses.)
+| `fetch_report` | Download a URL or read text; convert HTML to text | Output is **untrusted**: active content stripped, wrapped in delimiters, never executed; max 200 KB |
+| `attack_lookup` | Technique metadata from the pinned ATT&CK bundle | Read-only, local data |
+| `coverage_lookup` | Existing rules and coverage level per technique | Read-only |
+| `write_rule` / `write_fixture` | Write files in a scratch worktree | Path allowlist: `rules/`, `tests/cases/`, `fixtures/synthetic/` only |
+| `run_forge` | lint / convert / fast test | Runs in the agent container; no network |
+| `open_pr` / `open_issue` | Create a branch + PR, or an issue | Fine-grained bot token: contents + pull requests on this repo only; no workflow scope |
 
 ---
 
-## 6. Interfaces and data model 🌱
+## 6. Interfaces and data model
 
-### 6.1 CLI (draft)
+### 6.1 CLI
 ```
-forge lint [paths]
-forge convert --backend splunk --pipeline sysmon
-forge test [--backend elastic] [--rule <id>]
-forge coverage --out coverage/layer.json [--diff main]
-forge backtest --baseline <name>        # later
-forge mutate --rule <id>                # later
-forge agent run --report <url|file> [--dry-run] [--budget 1.00]
-forge agent eval --set benchmarks/v1
+forge lint [paths] [--promotion-report <junit.xml>]
+forge convert [--backend esql|splunk|sqlite] [--rule <id>]
+forge test [--backend fast|elastic] [--differential] [--rule <id>] [--junit out.xml]
+forge coverage --out coverage/ [--diff <ref>]
+forge sabotage-check --base <ref>
+forge fixtures fetch | import --source <name> <file>
+forge agent run --report <url|file> [--dry-run] [--budget 1.00] [--max-iterations 5]
+forge agent eval --set agent/eval/benchmarks/v1 [--model <id>]
+forge backtest --baseline <name>        # v0.2
+forge mutate --rule <id>                # v0.2
 ```
+Exit codes: 0 success, 1 check failures, 2 usage or configuration error, 3 infrastructure error (for example Elasticsearch unreachable).
 
-### 6.2 Test case format (draft)
+### 6.2 Test case format
 ```yaml
 rule: 3b1f6c7e-0000-4000-8000-000000000001
 cases:
-  - name: LSASS memory access by unsigned process
+  - name: LSASS access with full rights from a non-system binary
     type: true_positive
-    fixture: fixtures/otrf/lsass_access_mimikatz.jsonl   # VERIFY dataset
+    fixture: fixtures/attack_data/t1003_001_lsass_access.jsonl
     expect: { min_hits: 1 }
   - name: Defender scan touching LSASS
     type: true_negative
-    fixture: fixtures/baseline/windows_defender_scan.jsonl
+    fixture: tests/benign/windows_defender_scan.jsonl
     expect: { max_hits: 0 }
-backends: [elasticsearch-lucene, splunk]
 ```
+Schema in `forge/schemas/test_case.schema.json`. `type` ∈ {`true_positive`, `true_negative`}; `expect` holds `min_hits`, `max_hits`, or both.
 
-### 6.3 Agent output schema (TTP extraction, draft)
+### 6.3 Agent extraction schema
 ```json
 {
   "report": {"title": "…", "url": "…", "retrieved_at": "…", "sha256": "…"},
@@ -248,106 +293,203 @@ backends: [elasticsearch-lucene, splunk]
   ]
 }
 ```
-Evidence quotes are checked mechanically: the quoted text must appear in the report.
+Mechanical checks: each `evidence_quote` must appear in the normalized report text; each `attack` ID must exist in the pinned bundle; behaviors that fail are dropped and logged.
+
+### 6.4 Agent trace record
+JSONL, one record per step: `run_id`, `step`, `model`, `input_tokens`, `output_tokens`, `cost_usd`, `tool_calls`, `outputs`, `errors`. Stored under `agent/traces/<run_id>.jsonl` and attached to the PR as a CI artifact link (NFR-005).
 
 ---
 
-## 7. Security and threat model 🌱
+## 7. Security and threat model
 
 ### 7.1 Assets
-Rule set integrity (a malicious rule can **blind** the SOC) · CI secrets and the deploy pipeline · lab environment · agent API keys and budget.
+Rule set integrity (a malicious rule can **blind** the SOC) · CI and the bot token · benign baseline integrity · agent API key and budget · lab environment (v0.2).
 
-### 7.2 Threats (STRIDE starter)
-| ID | Component | STRIDE | Threat | Mitigation (draft) |
+### 7.2 Trust boundaries
+B1 threat report → agent · B2 agent → repository (bot token) · B3 PR → CI · B4 public datasets → fixtures · B5 dependencies → `forge` · B6 lab → host (v0.2).
+
+### 7.3 Threats
+| ID | Boundary | STRIDE | Threat | Mitigation |
 |---|---|---|---|---|
-| T-01 | Agent input | Tampering | Prompt injection in a threat report steers the agent (for example "add an exclusion for powershell.exe") | Untrusted-content delimiting; mechanical checks on outputs; reviewer checklist flags new exclusions/filters; later MCP Bulwark |
-| T-02 | Rules | Tampering | A rule with an overly broad filter suppresses real detections (**detection sabotage**) | Diff analysis that highlights `filter`/`not` changes; CODEOWNERS; TP regression on existing fixtures |
-| T-03 | CI | Elevation | Agent PR modifies workflows to exfiltrate secrets | `pull_request` (not `pull_request_target`) for untrusted PRs; path restrictions; no secrets in PR jobs |
-| T-04 | Queries | DoS | Pathological regex (ReDoS) or very expensive queries | Regex linting, query cost checks, backend timeouts |
-| T-05 | Lab | Elevation | Emulation escapes the lab | Isolated network, snapshots, no credentials shared with production; Atomic tests only |
-| T-06 | Fixtures | Info disclosure | Real-environment logs with sensitive data get committed | Only public datasets or lab captures; scrubbing script; pre-commit secret scan |
-| T-07 | Agent | Repudiation | Can't tell how a rule was produced | Stored traces; provenance in PR |
-| T-08 | Supply chain | Tampering | Compromised pySigma backend or dependency | Pinned dependencies with hashes, Dependabot, SBOM |
+| T-01 | B1 | Tampering | Prompt injection in a report steers the agent (for example "add an exclusion for powershell.exe") | Untrusted-content delimiting; fixed pipeline with schema-validated outputs; verbatim-quote check; sabotage check (FR-017); human review; MCP Bulwark in v0.2 |
+| T-02 | B2/B3 | Tampering | A rule with a broadened filter suppresses real detections (**detection sabotage**) | FR-017 blocking check, CODEOWNERS on `rules/`, TP regression on all existing fixtures |
+| T-03 | B3 | Elevation | A PR modifies workflows or tooling to exfiltrate secrets or weaken checks | `pull_request` trigger only (never `pull_request_target`); read-only `permissions:` per job (§11); comment posting split into a `workflow_run` job that never runs PR code; path guard + CODEOWNERS on `.github/`, `forge/`, `pipelines/`, `tests/benign/`; bot token without workflow scope |
+| T-11 | B2 | Elevation | An injected agent run tries to bypass the sabotage gate (for example by labeling its own PR) | Gate accepts only a head-SHA approval from a non-bot CODEOWNER (§5.5); no label bypass |
+| T-13 | B3 | Tampering | A fork PR poisons the CI artifact that the privileged comment job reads | Artifact handled as untrusted data in `comment.yml` (§11): schema-validated, size-capped, never executed or used for paths |
+| T-12 | B1 | Info disclosure | The agent reads held-out eval fixtures and overfits, faking eval scores | Held-out pointers outside the agent's sparse worktree; cache outside mounts; isolation test (§5.6) |
+| T-04 | B3 | DoS | ReDoS patterns or very expensive queries | Regex safety lint (§5.1); per-query timeouts in both tiers; job timeouts |
+| T-05 | B6 | Elevation | Emulation escapes the lab (v0.2) | Isolated network, snapshots, Atomic tests only, no shared credentials |
+| T-06 | B4 | Info disclosure | Sensitive real-environment data committed in fixtures | Public datasets or lab captures only; secret scan in pre-commit and CI; provenance lint |
+| T-07 | B2 | Repudiation | No record of how a rule was produced | Traces (NFR-005); provenance in PR; agent commits signed by the bot identity |
+| T-08 | B5 | Tampering | Compromised pySigma backend or dependency | Pinned versions with hashes (`uv.lock`), Dependabot, SBOM on release |
+| T-09 | B4 | Tampering | A poisoned public fixture makes a bad rule look validated | Fixture SHA-256 pinned in sidecar or pointer; importer rejects mismatches; source and license reviewed when added |
+| T-10 | B1 | DoS / cost | A huge or adversarial report drains the budget | 200 KB input cap; budget stop (NFR-004); iteration cap |
 
-**Questions to resolve**
-1. What review policy applies to agent PRs: always two reviewers, or one plus automated checks?
-2. Should detection-sabotage checks block merges or only warn?
-
----
-
-## 8. AI/ML design 📝 (seed notes)
-- **Where AI is used:** TTP extraction, gap planning, rule drafting, fixture drafting (synthetic, clearly labeled), and the PR narrative. **Not** used for pass/fail decisions; CI decides those.
-- **Model provider:** a provider-agnostic interface. The default candidate is Claude through the Anthropic API with tool use. Model choice is recorded per run in the trace.
-- **Prompting:** system prompts per step, Sigma conventions and examples included, retrieval of similar existing rules as few-shot examples, structured outputs (JSON schemas) for extraction.
-- **Evaluation (G6):** a benchmark set of N public reports with labeled techniques, plus reference rules where they exist (for example SigmaHQ rules that cite the report). Metrics: extraction precision/recall, CI pass rate, number of iterations, cost, latency, held-out TP hit rate on real telemetry, reviewer edit distance.
-- **Failure modes:** hallucinated technique IDs (validated against ATT&CK data), rules for log sources we don't have (planner check), overfit rules (mutation tests), runaway loops (budgets).
-- **Fallback:** if the agent fails, it opens an issue (not a PR) with the extraction and a gap analysis. That is still useful to a human author.
-
-**Questions to resolve**
-1. How big is the benchmark set, and how is it labeled? (Recommendation: 20–30 reports, labeled by the maintainer.)
-2. Should the agent run for multiple models to compare results (a good blog post), or for a single model?
-
----
-
-## 9. Observability and operations 📝
-Seed: CI artifacts (test reports as JUnit XML, coverage layers), agent traces stored as JSONL artifacts, a rule health report (age, last validated, backtest hits).
-
-## 10. Testing and evaluation strategy 📝
-Seed: unit tests for the `forge` package; golden-file tests for coverage layers; contract tests for each backend conversion; a mutation testing harness; agent eval harness (§8); end-to-end test of the agent on a fixed report with a recorded model response, so it runs deterministically in CI.
-
-## 11. Deployment and packaging 📝
-Seed: `forge` published as a Python package; reusable GitHub Action for other repos; Docker Compose for the backend tier; lab with Vagrant or Terraform (decide by ADR).
-
-## 12. Milestones and roadmap 🌱
-| Milestone | Scope | Exit criteria |
+### 7.4 Resolved questions
+| Question | Answer | Reason |
 |---|---|---|
-| M0 | Design approved | Checklist passed |
-| M1 | Repo skeleton + `forge lint/convert` + CI | Green CI on 5 seed rules |
-| M2 | Test format + fast tier + 15 rules with fixtures | 100% of rules with TP+TN |
-| M3 | Backend tier + coverage layers + PR comments | Nightly backend run green; layer published |
-| M4 | Agent v0 + eval harness; **v0.1 release** | Eval report published |
-| M5 | Lab automation + backtesting | ≥80% of test/stable rules validated |
-| M6 | Mutation tests + MCP Bulwark integration; **v0.2 release** | Robustness report |
+| Review policy for agent PRs | One human CODEOWNER approval plus all required checks | A solo-maintainer project can't require two reviewers; the blocking checks carry the rest |
+| Sabotage checks block or warn? | Block until a non-bot CODEOWNER approves the head commit | Detection sabotage is the highest-impact threat; a warning is easy to miss, and a label is bot-writable |
 
-## 13. Alternatives considered 📝
-Expected ADRs: native vs. normalized fixture format; fast-tier engine; Elasticsearch vs. OpenSearch for the backend tier; agent framework (plain SDK tool loop vs. a framework); fixture storage.
+---
 
-## 14. Decision log and open questions
-### 14.1 Decision log
+## 8. AI/ML design
+
+### 8.1 Where AI is used
+TTP extraction, gap planning, rule drafting, synthetic fixture drafting (always labeled `synthetic`), and the PR narrative. **Not** used for any pass/fail decision; CI decides those.
+
+### 8.2 Model and framework (ADR-0004)
+- A fixed four-step pipeline on the plain Anthropic Python SDK with tool use, behind a small `ModelClient` interface so other providers can be added.
+- Default model: `claude-sonnet-5-5`, with the model ID recorded in every trace. Extraction uses structured outputs against the §6.3 JSON schema.
+- Prompts live in `agent/prompts/` and are versioned; the eval report records the prompt version.
+- Few-shot context: up to 3 existing rules for the same log source, retrieved by technique and log source match (no vector store in v0.1).
+
+### 8.3 Failure modes
+| Failure | Detection | Handling |
+|---|---|---|
+| Hallucinated technique ID | Lookup in pinned bundle | Behavior dropped, logged |
+| Fabricated evidence | Verbatim-quote check | Behavior dropped, logged |
+| Rule for a log source we don't have | Planner checks `pipelines/` log sources | Gap reported in issue, no rule |
+| Overfit rule | Held-out fixtures in eval; mutation tests (v0.2) | Shows in eval score; reviewer sees fixtures |
+| Runaway loop | Iteration and budget caps | Stop; issue with partial results |
+| Injection-driven exclusion | Sabotage check | Blocks merge |
+
+### 8.4 Evaluation (FR-016, G6)
+- **Benchmark set v1:** 20 public threat reports about Windows credential access. Labels come from public mappings first (ATT&CK technique references, SigmaHQ rules that cite the report), then the maintainer fills gaps; the labeling source is recorded per label.
+- **Held-out fixtures:** non-synthetic TP fixtures for the benchmark techniques, stored and isolated as in §5.6 so the agent can't see them during runs.
+- **Metrics:** extraction precision and recall; share of runs producing a PR that passes CI; held-out TP hit rate; benign-baseline hits; iterations; cost and latency per report; reviewer edit distance (on real PRs).
+- **Targets (from IDEA.md):** precision ≥ 0.8, recall ≥ 0.7, held-out TP hit rate ≥ 60%, cost ≤ USD 1.00 per report, report-to-PR < 15 minutes.
+- **Single model in v0.1;** a multi-model comparison is a v0.2 write-up.
+- Recorded responses (cassettes) let a fixed end-to-end agent test run in CI without API calls.
+
+### 8.5 Non-AI fallback
+If extraction or authoring fails, the agent opens an issue with the validated extraction and a gap analysis from `coverage_lookup`. Without any model, `forge coverage` still lists untested techniques for a human author.
+
+---
+
+## 9. Observability and operations
+- **CI artifacts:** JUnit XML per tier, conversion outputs, coverage layer + summary, sabotage-check report, timing per job (NFR-001, NFR-007).
+- **PR comment:** one comment, updated in place (FR-007).
+- **Agent traces:** JSONL per run (§6.4) plus a run summary line: techniques found, rules drafted, iterations, cost.
+- **Rule health report (generated on `main` weekly):** age, status, last validated date, fixture provenance mix, backend-tier result.
+- **Nightly backend run:** failure opens or updates one tracking issue.
+
+## 10. Testing and evaluation strategy
+| Target | Method | Covers |
+|---|---|---|
+| `forge` package | Unit tests (pytest), coverage ≥ 85% on `forge/` | FR-001–007, FR-017–019 |
+| Lint rules | Table tests with valid and invalid rule samples | FR-001, FR-018 |
+| Conversion | Golden-file tests per backend for seed rules | FR-002 |
+| Fast vs. backend tier | Differential tests on every backend run | FR-019, NFR-002 |
+| Coverage | Golden-file tests on layers and summaries | FR-006, NFR-002 |
+| Sabotage check | Table tests of rule diffs (widen, narrow, rename) | FR-017 |
+| CI speed and portability | Job timing assertions; nightly `docker compose` quickstart | NFR-001, NFR-006, NFR-007 |
+| Security controls | Tests that the path guard rejects edits to protected paths; workflow lint (zizmor) | NFR-003, T-03 |
+| Agent | Cassette-based end-to-end test in CI; eval harness on demand | FR-008–012, FR-016, NFR-004, NFR-005 |
+| Fixtures | Provenance and license lint; hash check | NFR-008, T-09 |
+
+## 11. Deployment and packaging
+- `forge` is a Python ≥ 3.11 package managed with `uv`; dependencies pinned in `uv.lock`.
+- CI: GitHub Actions. `ci.yml` (every PR: lint, sabotage-check, convert, fast tests, coverage), `comment.yml` (posts the PR comment), `backend.yml` (nightly, `backend-test` label, `pipelines/` changes), `publish-coverage.yml` (on `main`: layer + summary to GitHub Pages).
+- Backend tier: `docker-compose.yml` with one Elasticsearch node, security off, bound to localhost.
+- Agent: `forge agent run` inside `agent/Dockerfile` with a sparse worktree mounted (no `agent/eval/`) and network limited to the model API.
+- Workflow permissions:
+
+| Workflow / job | Trigger | `permissions:` | Notes |
+|---|---|---|---|
+| `ci.yml` checks | `pull_request` | `contents: read` | Runs PR code, no secrets; uploads results as an artifact |
+| `ci.yml` sabotage gate | `pull_request`, `pull_request_review` | `contents: read`, `pull-requests: read` | Reads reviews to check the head-SHA approval |
+| `comment.yml` | `workflow_run` on `ci.yml` | `pull-requests: write`, `actions: read` | Never checks out PR code. Treats the artifact as **untrusted** (fork PR code wrote it): parsed as JSON data only against a schema, size-capped (1 MB), no `eval` or shell interpolation, no file paths taken from it, PR number read from the `workflow_run` event rather than the artifact. Fork PRs get comments without `pull_request_target` |
+| `backend.yml` | schedule, label, `pipelines/` paths | `contents: read` | No secrets needed |
+| `publish-coverage.yml` | push to `main` | `contents: read`, `pages: write`, `id-token: write` | Trusted code only |
+- Release (v0.1): tagged GitHub release with the package wheel, the coverage layer, and the eval report. The reusable GitHub Action and Vagrant/Terraform lab are v0.2.
+
+## 12. Milestones and roadmap
+| Milestone | Scope | Specs | Exit criteria |
+|---|---|---|---|
+| M0 | Design approved | — | This document merged with status Approved |
+| M1 | Skeleton, lint, convert, CI | 001–003 | Green CI on 5 seed rules; PR comment posted |
+| M2 | Test format, fixtures, fast tier, 15 rules | 004–006 | 100% of rules with TP + benign TN |
+| M3 | Backend tier, differential tests, coverage, sabotage check | 007–009 | Nightly run green; layer published |
+| M4 | Agent v0 + eval; **v0.1 release** | 010–013 | Eval report published |
+| M5 | Lab automation, backtesting, Linux persistence | 014–015 | ≥ 80% of test/stable rules validated |
+| M6 | Mutation tests, MCP Bulwark integration; **v0.2 release** | 016 | Robustness report |
+
+## 13. Alternatives considered
+| Decision | Chosen | Alternatives | ADR |
+|---|---|---|---|
+| Fixture format | Native Windows event JSON | ECS-normalized; OCSF | [ADR-0001](docs/adr/0001-fixture-format.md) |
+| Fast-tier engine | pySigma SQLite backend | Own matcher; Zircolite; Chainsaw; DuckDB backend | [ADR-0002](docs/adr/0002-fast-tier-engine.md) |
+| Execution backend | Elasticsearch (ES\|QL) | OpenSearch; Splunk free | [ADR-0003](docs/adr/0003-execution-backend.md) |
+| Agent framework | Fixed pipeline on plain SDK | Free-form agent loop; LangGraph-style framework | [ADR-0004](docs/adr/0004-agent-framework.md) |
+| Fixture storage | Git excerpts + pointers | Git LFS; all pointers | [ADR-0005](docs/adr/0005-fixture-storage.md) |
+
+## 14. Decision log
+
+All decisions below are **proposed** until the maintainer merges the design PR. The ones that most change the project, and that the maintainer should confirm first, are D-01 (MVP focus), D-05 (Elasticsearch as execution backend), D-06 (agent design) and D-09 (review and sabotage policy).
+
 | # | Decision | Rationale | ADR | Date |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| D-01 | MVP is Windows credential access | Coherent story, two log sources, public telemetry | IDEA.md | 2026-12-09 |
+| D-02 | Sigma spec v2.1.0, ATT&CK v20.1, Navigator layer v4.5 baselines | Current releases at design time | — | 2026-12-09 |
+| D-03 | Native fixture format | Matches what Sigma rules and public datasets use | ADR-0001 | 2026-12-09 |
+| D-04 | Fast tier on pySigma SQLite backend | Reuses maintained conversion; no new evaluator | ADR-0002 | 2026-12-09 |
+| D-05 | Elasticsearch ES\|QL as execution backend; Splunk conversion only | Free, runs in Docker; ES\|QL is the current Elastic query language | ADR-0003 | 2026-12-09 |
+| D-06 | Fixed agent pipeline on the plain SDK | Testable, cheap, easy to evaluate | ADR-0004 | 2026-12-09 |
+| D-07 | Git excerpts for clean licenses, pointers otherwise | Fast CI, honest licensing | ADR-0005 | 2026-12-09 |
+| D-08 | Backend tier nightly/label/pipeline-change; agent as local CLI | Keeps NFR-001 and secrets out of CI | — | 2026-12-09 |
+| D-09 | Agent PRs need one CODEOWNER + checks; sabotage check blocks until a non-bot CODEOWNER approves the head SHA | Solo maintainer; highest-impact threat; labels are bot-writable | — | 2026-12-09 |
+| D-11 | Held-out eval fixtures isolated from the agent | Keeps the agent metric from being self-graded | — | 2026-12-09 |
+| D-10 | Differential testing between tiers | Catches mapping errors a single engine hides | — | 2026-12-09 |
 
-### 14.2 Open questions (carried from IDEA.md)
-- Q1 Native vs. normalized fixtures
-- Q2 First backends
-- Q3 Fast-tier engine
-- Q4 LLM/agent framework
-
-## 15. Spec backlog (draft)
+## 15. Spec backlog
 | Spec | Title | Traces to | Milestone |
 |---|---|---|---|
-| 001 | Repo skeleton + rule conventions + `forge lint` | FR-001 | M1 |
-| 002 | `forge convert` with 2 backends + pipelines | FR-002 | M1 |
-| 003 | CI workflow (lint/convert) + PR comment | FR-007 | M1 |
-| 004 | Test case format + fixture provenance | FR-003, FR-005 | M2 |
-| 005 | Fast-tier evaluator | FR-003, NFR-001 | M2 |
-| 006 | Seed rule set (15 rules) + fixtures | G1 | M2 |
-| 007 | Backend tier (Docker) | FR-004 | M3 |
-| 008 | Coverage generator + diff | FR-006 | M3 |
-| 009 | Agent: report ingestion + TTP extraction | FR-008 | M4 |
-| 010 | Agent: coverage planning + rule/fixture drafting loop | FR-009, FR-010, FR-012 | M4 |
-| 011 | Agent: PR creation + trace storage | FR-011, NFR-005 | M4 |
-| 012 | Agent eval harness + benchmark set | FR-016 | M4 |
-| 013 | Lab automation (Atomic Red Team → fixtures) | FR-013 | M5 |
-| 014 | Backtesting against benign baseline | FR-014 | M5 |
-| 015 | Mutation testing | FR-015 | M6 |
+| 001 | Repo skeleton + rule conventions + `forge lint` | FR-001, FR-018 (stub), NFR-003 (CODEOWNERS) | M1 |
+| 002 | `forge convert` with ES\|QL, SPL, SQLite + pipelines | FR-002 | M1 |
+| 003 | CI workflow (lint/convert) + PR comment | FR-007, NFR-001, T-03 | M1 |
+| 004 | Test case format, fixture format, provenance + importers | FR-005, NFR-008, ADR-0001, ADR-0005 | M2 |
+| 005 | Fast-tier evaluator | FR-003, NFR-001, ADR-0002 | M2 |
+| 006 | Seed rule set (15 rules), fixtures, benign baseline | G1, FR-005 | M2 |
+| 007 | Backend tier (Docker) + differential tests | FR-004, FR-019, NFR-006, NFR-007 | M3 |
+| 008 | Coverage generator + diff | FR-006, NFR-002 | M3 |
+| 009 | Sabotage check + promotion check | FR-017, FR-018 | M3 |
+| 010 | Agent: report ingestion + TTP extraction | FR-008, T-01, T-10 | M4 |
+| 011 | Agent: planning + authoring loop | FR-009, FR-010, FR-012, NFR-004 | M4 |
+| 012 | Agent: PR/issue creation + traces | FR-011, NFR-005 | M4 |
+| 013 | Agent eval harness + benchmark set | FR-016 | M4 |
+| 014 | Lab automation (Atomic Red Team → fixtures) | FR-013 | M5 |
+| 015 | Backtesting + Linux persistence scope | FR-014 | M5 |
+| 016 | Mutation testing | FR-015 | M6 |
+
+## 16. Design self-review (2026-12-09)
+
+This is Claude's self-review against the checklist. The exit gate is the maintainer's approval, given by merging the design PR.
+
+| Checklist item | Result | Evidence |
+|---|---|---|
+| Every FR/NFR is testable and numbered | Pass | §2; each maps to a method in §10 |
+| Every component in §4 has a detailed design in §5 | Pass | §4.2 table links each to §5.x |
+| Threat model covers every trust boundary | Pass | §7.2 B1–B6 each have ≥1 threat in §7.3 (T-01 to T-13) |
+| Every AI component has evaluation, failure modes, non-AI fallback | Pass | §8.3–8.5 |
+| Every NFR has a way to measure it in §10 | Pass | §2.2 measure column + §10 |
+| Non-goals explicit; MVP fits milestones | Pass | IDEA.md non-goals; M1–M4 = v0.1 |
+| Alternatives documented for each major decision | Pass | §13, ADR-0001 to ADR-0005 |
+| No `VERIFY:` items; standards cited with version | Pass | Versions pinned in §1.1 and D-02; package facts cite version and module (§5.2, §5.3) |
+| Spec backlog covers the MVP | Pass | §15 specs 001–013 cover every MVP FR |
+
+**Reviewer concerns carried into specs**
+- *Staff security engineer:* the benign baseline is small at first, so TN cases prove less than they seem → spec 006 records the baseline's size and sources; backtesting in M5 grows it. Sabotage check must handle renamed selections, tighter modifiers, added AND fields, `1 of` → `all of`, logsource changes and deletions → table tests in spec 009.
+- *SRE:* Elasticsearch in CI can be flaky → spec 007 adds health-check waits and separates infrastructure errors (exit code 3) from test failures.
+- *ML engineer:* 20 benchmark reports give wide confidence intervals → the eval report states sample size and intervals, and the set grows in v0.2.
 
 ## Appendix: References
-- Sigma specification and pySigma: github.com/SigmaHQ (`VERIFY:` spec version)
-- MITRE ATT&CK and ATT&CK Navigator: attack.mitre.org
+- Sigma specification v2.1.0: github.com/SigmaHQ/sigma-specification (public domain)
+- SigmaHQ rules (DRL 1.1) and regression tests: github.com/SigmaHQ/sigma, `regression_data/`
+- pySigma 2.x and backends (LGPL): github.com/SigmaHQ/pySigma; pySigma-backend-elasticsearch, pysigma-backend-splunk, pySigma-backend-sqlite
+- MITRE ATT&CK Enterprise v20.1 (STIX): github.com/mitre-attack/attack-stix-data; mitreattack-python (Apache-2.0)
+- ATT&CK Navigator layer format v4.5: github.com/mitre-attack/attack-navigator, `layers/spec/v4.5`
 - Atomic Red Team: github.com/redcanaryco/atomic-red-team
-- OTRF Security-Datasets; Splunk attack_data (`VERIFY:` licenses)
-- Elastic Security Labs, AI agent skills for detection engineering (2026)
-- Expel, AI detection agent announcement (2026)
+- Splunk attack_data (Apache-2.0); OTRF Security-Datasets (license ambiguous: MIT LICENSE file, GPL-3.0 in README)
+- Elastic Security Labs, AI agent skills for detection engineering (2026); Expel, AI detection agent (2026)
 - arXiv 2603.25930, Autonomous Vibe Detection Authoring (FSE Companion '26)
