@@ -1,0 +1,1 @@
+SELECT * FROM logs WHERE Image LIKE '%\\reg.exe' ESCAPE '\' AND (CommandLine LIKE '% save %' ESCAPE '\' OR CommandLine LIKE '% export %' ESCAPE '\') AND (CommandLine LIKE '%hklm\\sam%' ESCAPE '\' OR CommandLine LIKE '%hkey\_local\_machine\\sam%' ESCAPE '\')

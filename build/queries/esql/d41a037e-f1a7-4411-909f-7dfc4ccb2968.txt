@@ -1,0 +1,1 @@
+from * metadata _id, _index, _version | where ends_with(TargetImage, "\\lsass.exe") and (GrantedAccess in ("0x1010", "0x1410", "0x1438", "0x143a", "0x1fffff")) and not (SourceImage in ("C:\\Windows\\System32\\csrss.exe", "C:\\Windows\\System32\\wininit.exe", "C:\\Windows\\System32\\services.exe", "C:\\Windows\\System32\\wbem\\WmiPrvSE.exe"))

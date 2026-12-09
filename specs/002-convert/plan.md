@@ -1,7 +1,7 @@
 # Plan 002: `forge convert`
 
 ## Approach
-Load `pipelines/forge.yml`, build each backend with its pipelines resolved from pySigma's plugin registry by name, and convert rules one at a time so one failure does not stop the rest. A prototype on the seed rules showed that combining the `sysmon` and `windows-logsources` pipelines repeats the `Channel` condition, so each target applies only the pipelines a rule's log source needs (AC-5).
+Load `pipelines/forge.yml`, build each backend with its pipelines resolved from pySigma's plugin registry by name, and convert rules one at a time so one failure does not stop the rest. A prototype on the seed rules (fresh rule objects per conversion, since pipelines mutate rules) showed that `sysmon` followed by `windows-logsources` yields exactly one `Channel` and one `EventID` condition for both Sysmon and Security-log rules, while either pipeline alone drops one of them. All targets use that order (AC-1, AC-5).
 
 ## Modules and files
 | Path | New/Changed | Responsibility |
@@ -17,9 +17,9 @@ Load `pipelines/forge.yml`, build each backend with its pipelines resolved from 
 ```yaml
 # pipelines/forge.yml
 targets:
-  esql:   {backend: elasticsearch.ESQLBackend, pipelines: [sysmon, windows-logsources]}
-  splunk: {backend: splunk.SplunkBackend,      pipelines: [sysmon, windows-logsources]}
-  sqlite: {backend: sqlite.sqliteBackend,      pipelines: [sysmon, windows-logsources]}
+  esql:   {backend: esql,   pipelines: [sysmon, windows-logsources]}
+  splunk: {backend: splunk, pipelines: [sysmon, windows-logsources]}
+  sqlite: {backend: sqlite, pipelines: [sysmon, windows-logsources]}
 ```
 ```python
 @dataclass(frozen=True)
@@ -40,5 +40,5 @@ def convert_all(rules: list[Path], cfg: Config, targets=None, rule_id=None) -> l
 ## Risks and mitigations
 | Risk | Mitigation |
 |---|---|
-| Pipeline overlap duplicates conditions | AC-5 test; choose pipelines per log source if needed |
+| Pipeline order changes conditions | AC-5 test counts `Channel` and `EventID` per query |
 | Backend upgrades change output | Golden files plus pinned versions in `uv.lock` |

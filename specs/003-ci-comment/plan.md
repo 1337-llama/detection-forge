@@ -1,7 +1,7 @@
 # Plan 003: CI workflow and PR comment
 
 ## Approach
-`forge summarize` gathers lint and convert results into `summary.json`. `forge report` renders it to Markdown with strict input handling. The comment job uses `actions/download-artifact` with the run ID, runs `forge report` from a checkout of the base branch, and updates the comment through the REST API using the PR number from `github.event.workflow_run.pull_requests[0].number`.
+`forge summarize` gathers lint and convert results into `summary.json`. `forge report` renders it to Markdown with strict input handling. The comment job uses `actions/download-artifact` with the run ID, runs `forge report` from a checkout of the base branch, resolves the PR with `GET /repos/{owner}/{repo}/pulls?state=open&head=<head_owner>:<head_branch>` and keeps the one whose `head.sha` equals `workflow_run.head_sha` (works for forks, where `workflow_run.pull_requests` is empty), and updates only a comment with the marker authored by `github-actions[bot]`.
 
 ## Modules and files
 | Path | New/Changed | Responsibility |
@@ -25,7 +25,7 @@ Comment marker: `<!-- detection-forge-summary -->`.
 | Acceptance criterion | Test type | Test location |
 |---|---|---|
 | AC-1, AC-2, AC-8 | workflow lint (zizmor) + a test that parses workflow YAML for permissions and SHA pins | `tests/unit/test_workflows.py` |
-| AC-3, AC-4 | test that parses `comment.yml` (no checkout of PR ref, PR number source) + a demo PR | `tests/unit/test_workflows.py` |
+| AC-3, AC-4, AC-4a, AC-4b | unit tests of a `resolve_pr` helper with fork and non-fork payloads; test that parses `comment.yml` (no checkout of PR ref); a demo PR | `tests/unit/test_comment_job.py`, `tests/unit/test_workflows.py` |
 | AC-5, AC-6 | unit | `tests/unit/test_report.py` |
 | AC-7 | job timing recorded in the PR | CI |
 

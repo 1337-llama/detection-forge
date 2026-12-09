@@ -1,0 +1,107 @@
+[
+  {
+    "file": "rules/windows/credential_access/dcsync_replication_rights_by_user.yml",
+    "ok": true,
+    "query_sha256": "06fbb55e302bf53cf99cd25d67555c7c6e1c806529ec1d48998f9abce8ae4dd2",
+    "rule_id": "f9a8f825-5966-4a1f-8b73-71880a5ee32c",
+    "target": "esql"
+  },
+  {
+    "file": "rules/windows/credential_access/dcsync_replication_rights_by_user.yml",
+    "ok": true,
+    "query_sha256": "397c5c8c4601ce30ff0aac3d703b5f0dc6c38ecae1f5638b829454984bb24550",
+    "rule_id": "f9a8f825-5966-4a1f-8b73-71880a5ee32c",
+    "target": "splunk"
+  },
+  {
+    "file": "rules/windows/credential_access/dcsync_replication_rights_by_user.yml",
+    "ok": true,
+    "query_sha256": "1b17a2439f48ab22b28f51bdde04780befa06056ff441ad35c97edfce8675c35",
+    "rule_id": "f9a8f825-5966-4a1f-8b73-71880a5ee32c",
+    "target": "sqlite"
+  },
+  {
+    "file": "rules/windows/credential_access/kerberoasting_rc4_service_ticket.yml",
+    "ok": true,
+    "query_sha256": "25d2c388ee8fc6ffbfe4357fd3e7967984778324d99085f078064d1ab96da353",
+    "rule_id": "40cd08de-36e0-40e5-9f06-42540037ddef",
+    "target": "esql"
+  },
+  {
+    "file": "rules/windows/credential_access/kerberoasting_rc4_service_ticket.yml",
+    "ok": true,
+    "query_sha256": "b55f7a7750a0d2df597e3a37b24b750079a40ebda46fd9ff7bd55b138733417a",
+    "rule_id": "40cd08de-36e0-40e5-9f06-42540037ddef",
+    "target": "splunk"
+  },
+  {
+    "file": "rules/windows/credential_access/kerberoasting_rc4_service_ticket.yml",
+    "ok": true,
+    "query_sha256": "aa673ab7819415748206ad3b2dfba0741aef5eb5afd4af113fc4bdf30873b612",
+    "rule_id": "40cd08de-36e0-40e5-9f06-42540037ddef",
+    "target": "sqlite"
+  },
+  {
+    "file": "rules/windows/credential_access/lsass_memory_access_suspicious_rights.yml",
+    "ok": true,
+    "query_sha256": "ae6338da1cb20db93dae6be5219577a90998659b8b0b0adad9f70426152e5296",
+    "rule_id": "d41a037e-f1a7-4411-909f-7dfc4ccb2968",
+    "target": "esql"
+  },
+  {
+    "file": "rules/windows/credential_access/lsass_memory_access_suspicious_rights.yml",
+    "ok": true,
+    "query_sha256": "99617b895575f4a3aa173f81d9f2b9743096a1ebb7d2ab82dcaaefaede5a1cfa",
+    "rule_id": "d41a037e-f1a7-4411-909f-7dfc4ccb2968",
+    "target": "splunk"
+  },
+  {
+    "file": "rules/windows/credential_access/lsass_memory_access_suspicious_rights.yml",
+    "ok": true,
+    "query_sha256": "5ad9eb54609e1cf0e349108c6d98d30271e8a6c1c4cdf1e6bda99da24eabdd31",
+    "rule_id": "d41a037e-f1a7-4411-909f-7dfc4ccb2968",
+    "target": "sqlite"
+  },
+  {
+    "file": "rules/windows/credential_access/registry_password_search_via_reg.yml",
+    "ok": true,
+    "query_sha256": "31696542f719414254390b36a5b2f3f437212b47a9e46638501cee4172ae05f7",
+    "rule_id": "a92a8c19-ceb8-4105-bc37-8fb68bcb666a",
+    "target": "esql"
+  },
+  {
+    "file": "rules/windows/credential_access/registry_password_search_via_reg.yml",
+    "ok": true,
+    "query_sha256": "b5fd96382e4fea73e2bf0844f336e64b0da642c462b86bf4905d973f028e60bc",
+    "rule_id": "a92a8c19-ceb8-4105-bc37-8fb68bcb666a",
+    "target": "splunk"
+  },
+  {
+    "file": "rules/windows/credential_access/registry_password_search_via_reg.yml",
+    "ok": true,
+    "query_sha256": "a743e912ed1416fe78e066c986d8eb89f65aa4bbc62539f25addfdc8d8e4dde3",
+    "rule_id": "a92a8c19-ceb8-4105-bc37-8fb68bcb666a",
+    "target": "sqlite"
+  },
+  {
+    "file": "rules/windows/credential_access/sam_hive_export_via_reg.yml",
+    "ok": true,
+    "query_sha256": "86fa390d5f1ca7c77711db2c89fc33dfa78b4b9249633b3e31e0c796178bd2d0",
+    "rule_id": "56db707b-4b69-40be-84f8-599379dc4579",
+    "target": "esql"
+  },
+  {
+    "file": "rules/windows/credential_access/sam_hive_export_via_reg.yml",
+    "ok": true,
+    "query_sha256": "b8b9b14d00239899f71919dea37bafb01dcebc7b949d77f399cd212c8c0a1dc4",
+    "rule_id": "56db707b-4b69-40be-84f8-599379dc4579",
+    "target": "splunk"
+  },
+  {
+    "file": "rules/windows/credential_access/sam_hive_export_via_reg.yml",
+    "ok": true,
+    "query_sha256": "a123f417cb1ee08fdd4edd8bde734f4fc526306e5c3f8154a60fdf6b2eff594d",
+    "rule_id": "56db707b-4b69-40be-84f8-599379dc4579",
+    "target": "sqlite"
+  }
+]
