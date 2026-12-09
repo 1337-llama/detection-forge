@@ -1,0 +1,6 @@
+{"type": "bundle", "id": "bundle--00000000-0000-4000-8000-000000000000", "objects": [
+ {"type": "attack-pattern", "name": "LSASS Memory", "external_references": [{"source_name": "mitre-attack", "external_id": "T1003.001"}]},
+ {"type": "attack-pattern", "name": "OS Credential Dumping", "external_references": [{"source_name": "mitre-attack", "external_id": "T1003"}]},
+ {"type": "attack-pattern", "name": "Revoked Example", "revoked": true, "external_references": [{"source_name": "mitre-attack", "external_id": "T9999"}]},
+ {"type": "attack-pattern", "name": "Deprecated Example", "x_mitre_deprecated": true, "external_references": [{"source_name": "mitre-attack", "external_id": "T9998"}]}
+]}

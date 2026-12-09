@@ -1,0 +1,26 @@
+title: Kerberos Service Ticket Requested With RC4 Encryption
+id: 40cd08de-36e0-40e5-9f06-42540037ddef
+status: experimental
+description: Detects service tickets requested with RC4 encryption for user service accounts, a pattern of Kerberoasting tools that ask for weaker tickets to crack offline.
+references:
+    - https://attack.mitre.org/techniques/T1558/003/
+author: detection-forge
+date: 2026-12-09
+tags:
+    - attack.credential-access
+    - attack.t1558.003
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4769
+        TicketEncryptionType: '0x17'
+        Status: '0x0'
+    filter_machine_and_krbtgt:
+        - ServiceName|endswith: '$'
+        - ServiceName: 'krbtgt'
+    condition: selection and not filter_machine_and_krbtgt
+falsepositives:
+    - Legacy applications that only support RC4
+level: medium

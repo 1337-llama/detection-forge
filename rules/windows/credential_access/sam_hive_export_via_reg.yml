@@ -1,0 +1,29 @@
+title: SAM Registry Hive Exported With Reg.exe
+id: 56db707b-4b69-40be-84f8-599379dc4579
+status: experimental
+description: Detects reg.exe saving the SAM hive to a file, a common step before extracting local password hashes offline.
+references:
+    - https://attack.mitre.org/techniques/T1003/002/
+author: detection-forge
+date: 2026-12-09
+tags:
+    - attack.credential-access
+    - attack.t1003.002
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_img:
+        Image|endswith: '\reg.exe'
+    selection_action:
+        CommandLine|contains:
+            - ' save '
+            - ' export '
+    selection_hive:
+        CommandLine|contains:
+            - 'hklm\sam'
+            - 'hkey_local_machine\sam'
+    condition: all of selection_*
+falsepositives:
+    - Administrators backing up registry hives
+level: high

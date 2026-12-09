@@ -19,6 +19,14 @@ threat report ──► AI agent ──► rule + fixtures ──► CI: lint �
                        └──────── failures fed back ─────────┘
 ```
 
+## Quickstart
+```bash
+uv sync                               # Python 3.11+
+uv run python scripts/fetch_attack.py # pinned ATT&CK bundle into .cache/
+uv run forge lint                     # lint rules/ (exit 0 clean, 1 findings, 2 config error)
+uv run pytest -q
+```
+
 ## Next steps
 1. Build spec [001](specs/001-skeleton-lint/spec.md) (repo skeleton, rule conventions, `forge lint`) task by task.
 2. Write specs 002 and 003 to finish milestone M1 (see `DESIGN.md` §15).
