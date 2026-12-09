@@ -198,7 +198,7 @@ sequenceDiagram
 - Required fields: `id` (UUID v4), `title`, `status`, `description`, `references`, `author` (project handle `detection-forge`, never a personal name), `date`, `tags` (≥1 `attack.tNNNN[.NNN]` that exists in the pinned ATT&CK bundle, plus the tactic tag `attack.credential-access`), `logsource`, `detection`, `falsepositives`, `level`.
 - File name: `<slug>.yml`, slug derived from the title; one rule per file.
 - Lifecycle: `experimental` (agent or new) → `test` (≥1 passing TP on non-synthetic telemetry, reviewed) → `stable` (no FP reports for 30 days and backtest hits recorded, v0.2).
-- Lint stages: YAML parse → Sigma v2.1.0 JSON schema → pySigma rule parse → project conventions → ATT&CK tag check → promotion check (FR-018, which reads the latest test report) → regex safety check (T-04: reject nested quantifiers and patterns longer than 512 characters).
+- Lint stages: YAML parse → Sigma v2.1.0 JSON schema → pySigma rule parse → project conventions → ATT&CK tag check → promotion check (FR-018, which reads the test report produced from the same commit) → regex safety check (T-04: reject nested quantifiers, quantified groups with overlapping alternatives such as `(a|a)+`, and patterns longer than 512 characters; a heuristic, with query timeouts as the backstop).
 - The ATT&CK bundle is pinned by version and SHA-256 in `forge/data/attack.lock` and loaded with `mitreattack-python` (Apache-2.0).
 
 ### 5.2 Conversion (FR-002)
@@ -223,6 +223,7 @@ sequenceDiagram
 - Compare old and new versions of every changed rule using pySigma's parsed form. A change is **purely additive** only if it adds a new selection joined by `or`, adds values to a positive selection, or adds references/metadata. Everything else in `detection` or `logsource` is flagged, including: a new `not` branch or filter; values added to a filter; values removed from a selection; a field added to a selection (an extra AND); a tighter modifier (`contains` → `startswith`/`endswith`/exact, adding `|all`); `1 of` → `all of`; any `logsource` change.
 - Also flagged: status moves to `deprecated`/`unsupported`, rule file deletion, and rename (matched by `id`).
 - On any flag the job fails and the PR comment lists the flagged rules and their TP cases. It passes only when the GitHub reviews API shows an approval on the **current head SHA** from a CODEOWNER of `rules/` who is not the bot account. A new push changes the head SHA, so approval must be renewed; no label or bot-writable state can bypass it.
+- **Solo-maintainer PRs.** GitHub does not let a PR author approve their own PR, so a flagged PR opened by the maintainer can't get that approval. For this case only, the gate also passes when the PR author is a non-bot CODEOWNER **and** every commit on the PR has a verified signature from that same account. Agent PRs never qualify, because they are opened and signed by the bot account. The gate records which path it took in the PR comment, and the rule is revisited if a second maintainer joins.
 
 ### 5.6 Fixtures, provenance and anti-circularity (R1, FR-005, FR-012, FR-018)
 - Fixture format: JSONL, one Windows event per line, flat native field names (ADR-0001). Importers in `forge/importers/` convert each public source's export shape into this format.
@@ -314,6 +315,7 @@ B1 threat report → agent · B2 agent → repository (bot token) · B3 PR → C
 | T-02 | B2/B3 | Tampering | A rule with a broadened filter suppresses real detections (**detection sabotage**) | FR-017 blocking check, CODEOWNERS on `rules/`, TP regression on all existing fixtures |
 | T-03 | B3 | Elevation | A PR modifies workflows or tooling to exfiltrate secrets or weaken checks | `pull_request` trigger only (never `pull_request_target`); read-only `permissions:` per job (§11); comment posting split into a `workflow_run` job that never runs PR code; path guard + CODEOWNERS on `.github/`, `forge/`, `pipelines/`, `tests/benign/`; bot token without workflow scope |
 | T-11 | B2 | Elevation | An injected agent run tries to bypass the sabotage gate (for example by labeling its own PR) | Gate accepts only a head-SHA approval from a non-bot CODEOWNER (§5.5); no label bypass |
+| T-13 | B3 | Tampering | A fork PR poisons the CI artifact that the privileged comment job reads | Artifact handled as untrusted data in `comment.yml` (§11): schema-validated, size-capped, never executed or used for paths |
 | T-12 | B1 | Info disclosure | The agent reads held-out eval fixtures and overfits, faking eval scores | Held-out pointers outside the agent's sparse worktree; cache outside mounts; isolation test (§5.6) |
 | T-04 | B3 | DoS | ReDoS patterns or very expensive queries | Regex safety lint (§5.1); per-query timeouts in both tiers; job timeouts |
 | T-05 | B6 | Elevation | Emulation escapes the lab (v0.2) | Isolated network, snapshots, Atomic tests only, no shared credentials |
@@ -397,7 +399,7 @@ If extraction or authoring fails, the agent opens an issue with the validated ex
 |---|---|---|---|
 | `ci.yml` checks | `pull_request` | `contents: read` | Runs PR code, no secrets; uploads results as an artifact |
 | `ci.yml` sabotage gate | `pull_request`, `pull_request_review` | `contents: read`, `pull-requests: read` | Reads reviews to check the head-SHA approval |
-| `comment.yml` | `workflow_run` on `ci.yml` | `pull-requests: write`, `actions: read` | Never checks out PR code; only reads the artifact and posts or updates the comment, so fork PRs get comments without `pull_request_target` |
+| `comment.yml` | `workflow_run` on `ci.yml` | `pull-requests: write`, `actions: read` | Never checks out PR code. Treats the artifact as **untrusted** (fork PR code wrote it): parsed as JSON data only against a schema, size-capped (1 MB), no `eval` or shell interpolation, no file paths taken from it, PR number read from the `workflow_run` event rather than the artifact. Fork PRs get comments without `pull_request_target` |
 | `backend.yml` | schedule, label, `pipelines/` paths | `contents: read` | No secrets needed |
 | `publish-coverage.yml` | push to `main` | `contents: read`, `pages: write`, `id-token: write` | Trusted code only |
 - Release (v0.1): tagged GitHub release with the package wheel, the coverage layer, and the eval report. The reusable GitHub Action and Vagrant/Terraform lab are v0.2.
@@ -468,7 +470,7 @@ This is Claude's self-review against the checklist. The exit gate is the maintai
 |---|---|---|
 | Every FR/NFR is testable and numbered | Pass | §2; each maps to a method in §10 |
 | Every component in §4 has a detailed design in §5 | Pass | §4.2 table links each to §5.x |
-| Threat model covers every trust boundary | Pass | §7.2 B1–B6 each have ≥1 threat in §7.3 (T-01 to T-12) |
+| Threat model covers every trust boundary | Pass | §7.2 B1–B6 each have ≥1 threat in §7.3 (T-01 to T-13) |
 | Every AI component has evaluation, failure modes, non-AI fallback | Pass | §8.3–8.5 |
 | Every NFR has a way to measure it in §10 | Pass | §2.2 measure column + §10 |
 | Non-goals explicit; MVP fits milestones | Pass | IDEA.md non-goals; M1–M4 = v0.1 |
