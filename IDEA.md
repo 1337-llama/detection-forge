@@ -121,10 +121,10 @@ A reference implementation of "detection-as-code with AI in the loop" that other
 - **R2 Dataset licensing** for public telemetry. *Mitigation:* review each dataset's license; store pointers + fetch scripts instead of copies where needed.
 - **R3 Prompt injection** through threat reports, which are untrusted web content. *Mitigation:* sandboxed agent tools, no write access to CI config, and later MCP Bulwark.
 - **R4 Lab cost and complexity** (Windows VMs). *Mitigation:* start with public datasets; add the lab in v0.2.
-- **Q1** Fixture format → proposed: native Windows event JSON (decided in the design PR, DESIGN.md §13)
-- **Q2** First backends → proposed: Elasticsearch ES|QL + Splunk SPL for conversion; Elasticsearch for execution (decided in the design PR, DESIGN.md §13)
-- **Q3** Fast tier → proposed: pySigma SQLite backend on in-memory SQLite (decided in the design PR, DESIGN.md §13)
-- **Q4** LLM and agent framework → proposed: fixed pipeline on the plain Anthropic SDK behind a provider interface (decided in the design PR, DESIGN.md §13)
+- **Q1** Fixture format → decided: native Windows event JSON (DESIGN.md §13)
+- **Q2** First backends → decided: Elasticsearch ES|QL + Splunk SPL for conversion; Elasticsearch for execution (DESIGN.md §13)
+- **Q3** Fast tier → decided: pySigma SQLite backend on in-memory SQLite (DESIGN.md §13)
+- **Q4** LLM and agent framework → decided: fixed pipeline on the plain Anthropic SDK behind a provider interface (DESIGN.md §13)
 
 ## MVP focus (decided 2026-12-09)
 
