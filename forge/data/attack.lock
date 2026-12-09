@@ -1,0 +1,6 @@
+{
+  "version": "20.1",
+  "url": "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/f59b03ecf828579d5f9e93683ce25b7e2e5fd9d7/enterprise-attack/enterprise-attack-20.1.json",
+  "sha256": "539a843a7b53ed9749740b2123dddae3726b1a4831841c32aca740b011b910b5",
+  "path": ".cache/attack/enterprise-attack-20.1.json"
+}

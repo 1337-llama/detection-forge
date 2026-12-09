@@ -1,0 +1,7 @@
+# Protected paths (DESIGN.md NFR-003, T-03). Changes need code owner review.
+/.github/            @1337-llama
+/.github/CODEOWNERS  @1337-llama
+/forge/              @1337-llama
+/pipelines/          @1337-llama
+/tests/benign/       @1337-llama
+/rules/              @1337-llama

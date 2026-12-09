@@ -1,0 +1,28 @@
+title: Directory Replication Requested by a Non-Computer Account
+id: f9a8f825-5966-4a1f-8b73-71880a5ee32c
+status: experimental
+description: Detects directory replication rights (DS-Replication-Get-Changes) exercised by an account that is not a domain controller computer account, which is how DCSync attacks pull password data. Known gap - replication from a compromised non-DC computer account (name ending in $) is not detected by this rule.
+references:
+    - https://attack.mitre.org/techniques/T1003/006/
+author: detection-forge
+date: 2026-12-09
+tags:
+    - attack.credential-access
+    - attack.t1003.006
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4662
+        Properties|contains:
+            - '1131f6aa-9c07-11d1-f79f-00c04fc2dcd2'
+            - '1131f6ad-9c07-11d1-f79f-00c04fc2dcd2'
+            - '89e95b76-444d-4c62-991a-0facbeda640c'
+    filter_computer_accounts:
+        SubjectUserName|endswith: '$'
+    condition: selection and not filter_computer_accounts
+falsepositives:
+    - Azure AD Connect and other directory sync service accounts
+    - Gap rather than false positive - computer accounts are excluded wholesale, so DCSync from a non-DC computer account is missed
+level: high

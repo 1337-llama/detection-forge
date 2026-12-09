@@ -1,0 +1,65 @@
+"""Pinned MITRE ATT&CK data: verify the bundle hash and list active technique IDs."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+DEFAULT_LOCK = Path(__file__).parent / "data" / "attack.lock"
+
+
+class AttackDataError(Exception):
+    """The ATT&CK bundle is missing or does not match the lock file."""
+
+
+@dataclass(frozen=True)
+class AttackLock:
+    version: str
+    url: str
+    sha256: str
+    path: str
+
+    @classmethod
+    def load(cls, lock_path: Path = DEFAULT_LOCK) -> "AttackLock":
+        data = json.loads(Path(lock_path).read_text(encoding="utf-8"))
+        return cls(**{k: data[k] for k in ("version", "url", "sha256", "path")})
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def bundle_path(lock: AttackLock, root: Path) -> Path:
+    p = Path(lock.path)
+    return p if p.is_absolute() else root / p
+
+
+def load_techniques(lock: AttackLock, root: Path) -> frozenset[str]:
+    """Return active (not revoked, not deprecated) technique IDs such as 'T1003.001'."""
+    path = bundle_path(lock, root)
+    if not path.is_file():
+        raise AttackDataError(
+            f"ATT&CK bundle not found at {path}. Run: python scripts/fetch_attack.py"
+        )
+    actual = sha256_file(path)
+    if actual != lock.sha256:
+        raise AttackDataError(
+            f"ATT&CK bundle hash mismatch for {path}: expected {lock.sha256}, got {actual}"
+        )
+    bundle = json.loads(path.read_text(encoding="utf-8"))
+    ids: set[str] = set()
+    for obj in bundle.get("objects", []):
+        if obj.get("type") != "attack-pattern":
+            continue
+        if obj.get("revoked") or obj.get("x_mitre_deprecated"):
+            continue
+        for ref in obj.get("external_references", []):
+            if ref.get("source_name") == "mitre-attack" and ref.get("external_id"):
+                ids.add(ref["external_id"].upper())
+    return frozenset(ids)

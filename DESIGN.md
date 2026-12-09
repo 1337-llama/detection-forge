@@ -4,7 +4,7 @@
 | Field | Value |
 |---|---|
 | Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
-| Version | 1.2 |
+| Version | 1.3 |
 | Last updated | 2026-12-09 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
@@ -14,6 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.3 | 2026-12-09 | §5.1: ATT&CK bundle read with the standard library (spec 001 build) |
 | 1.2 | 2026-12-09 | Approved by the maintainer; ADRs accepted |
 | 1.1 | 2026-12-09 | Review fixes: held-out fixture isolation, label-actor check, wider sabotage check, CI permissions, citations, decisions for maintainer confirmation |
 
@@ -200,7 +201,7 @@ sequenceDiagram
 - File name: `<slug>.yml`, slug derived from the title; one rule per file.
 - Lifecycle: `experimental` (agent or new) → `test` (≥1 passing TP on non-synthetic telemetry, reviewed) → `stable` (no FP reports for 30 days and backtest hits recorded, v0.2).
 - Lint stages: YAML parse → Sigma v2.1.0 JSON schema → pySigma rule parse → project conventions → ATT&CK tag check → promotion check (FR-018, which reads the test report produced from the same commit) → regex safety check (T-04: reject nested quantifiers, quantified groups with overlapping alternatives such as `(a|a)+`, and patterns longer than 512 characters; a heuristic, with query timeouts as the backstop).
-- The ATT&CK bundle is pinned by version and SHA-256 in `forge/data/attack.lock` and loaded with `mitreattack-python` (Apache-2.0).
+- The ATT&CK bundle is pinned by version and SHA-256 in `forge/data/attack.lock` and read directly from the STIX JSON with the standard library (only active `attack-pattern` IDs are needed, so `mitreattack-python` is not required for lint).
 
 ### 5.2 Conversion (FR-002)
 - Backends: `pySigma-backend-elasticsearch` (`ESQLBackend` in `sigma.backends.elasticsearch`, 2.2.1), `pysigma-backend-splunk` (SPL), `pySigma-backend-sqlite` (fast tier).
