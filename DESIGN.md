@@ -3,8 +3,8 @@
 ## Document control
 | Field | Value |
 |---|---|
-| Status | **Approved** (takes effect when the maintainer merges the PR that sets it) |
-| Version | 1.0 |
+| Status | **In review.** The maintainer approves by merging the design PR; a follow-up commit then sets this to Approved, the ADRs to Accepted, and the project stage to Specs |
+| Version | 1.1 |
 | Last updated | 2026-12-09 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
@@ -13,7 +13,8 @@
 | Version | Date | Summary |
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
-| 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions recorded in ADR-0001 to ADR-0005; VERIFY items resolved; design review passed |
+| 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.1 | 2026-12-09 | Review fixes: held-out fixture isolation, label-actor check, wider sabotage check, CI permissions, citations, decisions for maintainer confirmation |
 
 > **How to use this document:** it follows [docs/WORKFLOW.md](docs/WORKFLOW.md) Stage 1. Specs in `specs/` trace to the FR/NFR IDs here. If building shows the design is wrong, change this document or supersede an ADR first.
 
@@ -22,7 +23,7 @@
 ## 1. Context and scope
 
 ### 1.1 Background
-**Sigma** is a vendor-neutral YAML format for log-based detection rules. The baseline is **Sigma specification v2.1.0** (SigmaHQ/sigma-specification), which includes correlation rules and filters. **pySigma** (2.x) converts Sigma rules into backend query languages through *backends* and *processing pipelines*. **MITRE ATT&CK** gives technique IDs that rules are tagged with (`attack.t1003.001`); the baseline is **ATT&CK Enterprise v20.1**, read from the `mitre-attack/attack-stix-data` STIX bundle. **ATT&CK Navigator** shows coverage from a JSON layer (**layer format v4.5**). **Atomic Red Team** provides small tests that emulate single techniques.
+**Sigma** is a vendor-neutral YAML format for log-based detection rules. The baseline is **Sigma specification v2.1.0** ([tag `v2.1.0`](https://github.com/SigmaHQ/sigma-specification/tree/v2.1.0)); correlation rules and filters were added in v2.0 and refined in v2.1.0 ([change notes](https://github.com/SigmaHQ/sigma-specification/blob/main/other/version-2.0-2.1.md)). **pySigma** (2.x) converts Sigma rules into backend query languages through *backends* and *processing pipelines*. **MITRE ATT&CK** gives technique IDs that rules are tagged with (`attack.t1003.001`); the baseline is **ATT&CK Enterprise v20.1**, read from the `mitre-attack/attack-stix-data` STIX bundle. **ATT&CK Navigator** shows coverage from a JSON layer (**layer format v4.5**). **Atomic Red Team** provides small tests that emulate single techniques.
 
 Detection Forge combines these into a CI-driven pipeline and adds an AI authoring agent that is held to the same pipeline.
 
@@ -67,8 +68,8 @@ Seed technique list (IDs checked against ATT&CK v20.1): T1003.001 LSASS Memory, 
 | FR-014 | `forge backtest` shall run rules against a benign baseline and report hit counts as an FP estimate. | Later | G1 |
 | FR-015 | `forge mutate` shall generate attack variants of TP fixtures and report rule robustness. | Later | G1 |
 | FR-016 | `forge agent eval` shall score the agent against a labeled benchmark set and write a versioned report (§8.4). | MVP | G6 |
-| FR-017 | `forge sabotage-check` shall flag any change that adds or widens a `filter` or `not` condition, and CI shall block such a change until a CODEOWNER applies the `filter-change-reviewed` label. | MVP | T-02 |
-| FR-018 | Rule promotion from `experimental` to `test` shall be rejected by lint unless the rule has ≥1 passing TP case on a non-synthetic fixture. | MVP | R1 |
+| FR-017 | `forge sabotage-check` shall flag any change to a rule's `detection` or `logsource` that is not purely additive, any status move to `deprecated`/`unsupported`, and any rule deletion or rename; CI shall block a flagged PR until a CODEOWNER other than the bot account has approved the PR's current head commit. | MVP | T-02 |
+| FR-018 | Rule promotion from `experimental` to `test` shall be rejected by lint unless a test report produced from the same commit shows ≥1 passing TP case on a non-synthetic fixture. | MVP | R1 |
 | FR-019 | `forge test --differential` shall run each case in both tiers and fail on any disagreement. | MVP | G2, stress test |
 
 ### 2.2 Non-functional requirements
@@ -76,7 +77,7 @@ Seed technique list (IDs checked against ATT&CK v20.1): T1003.001 LSASS Memory, 
 |---|---|---|---|
 | NFR-001 | Speed | Fast-tier CI job (lint, convert, fast tests, coverage) finishes in under 3 minutes for 50 rules | CI job timing, tracked per run |
 | NFR-002 | Reproducibility | The same commit produces byte-identical test reports (excluding timestamps) and coverage layers | Two runs compared in CI weekly |
-| NFR-003 | Security | Agent runs and PR jobs have no access to secrets and cannot modify `.github/`, `pipelines/`, `forge/`, `baselines/`, or `tests/benign/` | Path-guard check in CI + CODEOWNERS + `pull_request` trigger only |
+| NFR-003 | Security | Agent runs and PR jobs have no access to secrets; agent runs cannot modify `.github/`, `pipelines/`, `forge/`, or `tests/benign/`, and cannot read `agent/eval/heldout/` | Path-guard check in CI + CODEOWNERS + `pull_request` trigger only + a test that the agent container cannot open held-out files |
 | NFR-004 | Cost | Agent cost per report ≤ a configured budget (default USD 1.00); runs stop when it is reached | Token accounting in the trace |
 | NFR-005 | Traceability | Every agent PR links to a stored trace of prompts, tool calls, outputs, model ID, and cost | PR template check in CI |
 | NFR-006 | Portability | The backend tier runs locally with one `docker compose up` on a 8 GB RAM machine | Quickstart run in CI nightly |
@@ -87,7 +88,7 @@ Seed technique list (IDs checked against ATT&CK v20.1): T1003.001 LSASS Memory, 
 | Question | Answer | Reason |
 |---|---|---|
 | MVP focus | Windows credential access | One coherent story, two log sources, plentiful public telemetry (IDEA.md "MVP focus") |
-| Sigma baseline | Spec v2.1.0 | Current release; includes filters, which the sabotage check needs |
+| Sigma baseline | Spec v2.1.0 | Latest release tag at design time; includes filters, which the sabotage check needs |
 | Backend tier in the CI budget? | No. Fast tier on every PR; backend tier nightly, on the `backend-test` label, and on any PR that touches `pipelines/` | Keeps NFR-001 while still testing field-mapping changes before merge |
 | Agent as Action or CLI? | Local CLI (`forge agent run`) in v0.1; a `workflow_dispatch` Action in v0.2 | A CLI is easier to sandbox and evaluate; an Action needs an API key in CI, which widens T-03 |
 
@@ -101,7 +102,7 @@ Seed technique list (IDs checked against ATT&CK v20.1): T1003.001 LSASS Memory, 
 | UC-02 | Detection engineer | Renames a field in the Sysmon pipeline; differential and backend tests on the PR show three rules now miss their TP cases | FR-004, FR-019 |
 | UC-03 | Threat intel analyst | Runs `forge agent run --report <url>`; gets a PR covering two new techniques, or an issue explaining why it couldn't | FR-008–012 |
 | UC-04 | SOC manager | Opens the coverage summary on `main` and sees tagged vs. tested vs. validated per technique, and the change since last month | FR-006 |
-| UC-05 | Reviewer | Sees a PR that widens a filter; CI blocks it and lists the TP cases that would no longer match | FR-017 |
+| UC-05 | Reviewer | Sees a PR that narrows a rule; CI blocks it, lists the TP cases to check, and unblocks after the CODEOWNER approves the head commit | FR-017 |
 | UC-06 | Maintainer | Promotes a rule to `test`; lint refuses because its only TP fixture is synthetic | FR-018 |
 | UC-07 | Purple team (v0.2) | Runs an Atomic test in the lab; captured telemetry becomes a new `lab` fixture | FR-013 |
 
@@ -159,6 +160,7 @@ detection-forge/
 ├── pipelines/                                   # pySigma pipelines + ES index template
 ├── forge/                                       # Python package + CLI
 ├── agent/                                       # prompts, schemas, eval/benchmarks
+│   └── eval/heldout/                            # pointers to held-out fixtures (never mounted into the agent)
 ├── coverage/                                    # generated (CI artifact, published from main)
 ├── docs/adr/
 └── .github/workflows/
@@ -200,13 +202,13 @@ sequenceDiagram
 - The ATT&CK bundle is pinned by version and SHA-256 in `forge/data/attack.lock` and loaded with `mitreattack-python` (Apache-2.0).
 
 ### 5.2 Conversion (FR-002)
-- Backends: `pySigma-backend-elasticsearch` (ES\|QL output), `pysigma-backend-splunk` (SPL), `pySigma-backend-sqlite` (fast tier).
+- Backends: `pySigma-backend-elasticsearch` (`ESQLBackend` in `sigma.backends.elasticsearch`, 2.2.1), `pysigma-backend-splunk` (SPL), `pySigma-backend-sqlite` (fast tier).
 - Pipelines: `pysigma-pipeline-sysmon` and `pysigma-pipeline-windows` for log source routing, plus a project pipeline in `pipelines/forge_windows.yml` that maps to the native field names used by fixtures (ADR-0001).
 - Conversion runs per rule × backend; output is cached by rule hash + pipeline hash so unchanged rules are not reconverted.
 - pySigma and the backends are LGPL; they are used as unmodified Python dependencies, which is compatible with this project's Apache-2.0 license.
 
 ### 5.3 Test tiers (FR-003, FR-004, FR-019)
-**Fast tier (ADR-0002).** For each case: create an in-memory SQLite database, load the fixture JSONL into a table with one column per field, register the backend's runtime functions (REGEXP, CIDR) from `sigma.backends.sqlite`, run the converted query, count rows, and compare with `expect`.
+**Fast tier (ADR-0002).** For each case: create an in-memory SQLite database, load the fixture JSONL into a table with one column per field, register the backend's runtime functions (REGEXP, CIDR) with `register_sqlite_functions` and `register_cidr` from `sigma.backends.sqlite.runtime` (present in `pySigma-backend-sqlite` 2.3.0), run the converted query, count rows, and compare with `expect`.
 
 **Backend tier (ADR-0003).** Elasticsearch single node in Docker Compose. Per run: create an index per fixture from the project index template (`pipelines/es_index_template.json`), bulk-load events, refresh, run each converted ES\|QL query through the `_query` API, compare counts, delete the indices.
 
@@ -218,15 +220,17 @@ sequenceDiagram
 - Output is deterministic: sorted techniques, no timestamps in the layer body (NFR-002).
 
 ### 5.5 Sabotage check (FR-017)
-- Parse old and new rule versions with pySigma. Flag when a rule's condition gains a `not` branch, a `filter` selection gains values, a selection loses values, or a rule's `status` moves to `deprecated`/`unsupported`.
-- On any flag: re-run every TP case of that rule (already done by CI) and list them in the PR comment; the job fails until a CODEOWNER applies `filter-change-reviewed`. The label is cleared automatically on any new push.
+- Compare old and new versions of every changed rule using pySigma's parsed form. A change is **purely additive** only if it adds a new selection joined by `or`, adds values to a positive selection, or adds references/metadata. Everything else in `detection` or `logsource` is flagged, including: a new `not` branch or filter; values added to a filter; values removed from a selection; a field added to a selection (an extra AND); a tighter modifier (`contains` → `startswith`/`endswith`/exact, adding `|all`); `1 of` → `all of`; any `logsource` change.
+- Also flagged: status moves to `deprecated`/`unsupported`, rule file deletion, and rename (matched by `id`).
+- On any flag the job fails and the PR comment lists the flagged rules and their TP cases. It passes only when the GitHub reviews API shows an approval on the **current head SHA** from a CODEOWNER of `rules/` who is not the bot account. A new push changes the head SHA, so approval must be renewed; no label or bot-writable state can bypass it.
 
 ### 5.6 Fixtures, provenance and anti-circularity (R1, FR-005, FR-012, FR-018)
 - Fixture format: JSONL, one Windows event per line, flat native field names (ADR-0001). Importers in `forge/importers/` convert each public source's export shape into this format.
 - Sidecar `provenance.yml`: `source` (`lab` | `public-dataset` | `synthetic`), `origin` (dataset and file, Atomic test GUID, or `agent`), `license` (SPDX ID), `retrieved_at`, `sha256` of the JSONL, `trimmed_from` (original file hash, when excerpted).
 - Storage (ADR-0005): excerpts from Apache-2.0 or MIT-licensed sources are committed (≤ 1 MB per file). Sources with unclear licenses, including OTRF Security-Datasets (its LICENSE file says MIT but its README says GPL-3.0), are stored as pointers with URL + SHA-256 and fetched by `forge fixtures fetch` into a cache before tests.
 - Rules: TP cases may use any provenance, but promotion needs non-synthetic TP (FR-018). TN cases must include ≥1 fixture from `tests/benign/` (FR-005). The agent can't write to `tests/benign/` (NFR-003).
-- Benign baseline v1: benign Windows activity excerpts from public datasets (normal logons, Defender scans, backup software touching LSASS where available), labeled with the reason each is benign.
+- Benign baseline v1: benign Windows activity from public datasets, each file labeled with why it is benign. Minimum before M2 exits: ≥ 1,000 Sysmon events covering process creation and process access, and ≥ 500 Security-log events including 4624, 4662, 4768 and 4769.
+- **Held-out fixtures (eval only):** listed as pointers in `agent/eval/heldout/` and fetched only by `forge agent eval` into a cache outside the repo. The agent container mounts a sparse worktree that excludes `agent/eval/` and has no route to that cache; a test asserts the container cannot open them (NFR-003).
 
 ### 5.7 Agent tools
 | Tool | Purpose | Safety notes |
@@ -308,7 +312,9 @@ B1 threat report → agent · B2 agent → repository (bot token) · B3 PR → C
 |---|---|---|---|---|
 | T-01 | B1 | Tampering | Prompt injection in a report steers the agent (for example "add an exclusion for powershell.exe") | Untrusted-content delimiting; fixed pipeline with schema-validated outputs; verbatim-quote check; sabotage check (FR-017); human review; MCP Bulwark in v0.2 |
 | T-02 | B2/B3 | Tampering | A rule with a broadened filter suppresses real detections (**detection sabotage**) | FR-017 blocking check, CODEOWNERS on `rules/`, TP regression on all existing fixtures |
-| T-03 | B3 | Elevation | A PR modifies workflows or tooling to exfiltrate secrets or weaken checks | `pull_request` trigger only (never `pull_request_target`); no secrets in PR jobs; path guard + CODEOWNERS on `.github/`, `forge/`, `pipelines/`, `tests/benign/`; bot token without workflow scope |
+| T-03 | B3 | Elevation | A PR modifies workflows or tooling to exfiltrate secrets or weaken checks | `pull_request` trigger only (never `pull_request_target`); read-only `permissions:` per job (§11); comment posting split into a `workflow_run` job that never runs PR code; path guard + CODEOWNERS on `.github/`, `forge/`, `pipelines/`, `tests/benign/`; bot token without workflow scope |
+| T-11 | B2 | Elevation | An injected agent run tries to bypass the sabotage gate (for example by labeling its own PR) | Gate accepts only a head-SHA approval from a non-bot CODEOWNER (§5.5); no label bypass |
+| T-12 | B1 | Info disclosure | The agent reads held-out eval fixtures and overfits, faking eval scores | Held-out pointers outside the agent's sparse worktree; cache outside mounts; isolation test (§5.6) |
 | T-04 | B3 | DoS | ReDoS patterns or very expensive queries | Regex safety lint (§5.1); per-query timeouts in both tiers; job timeouts |
 | T-05 | B6 | Elevation | Emulation escapes the lab (v0.2) | Isolated network, snapshots, Atomic tests only, no shared credentials |
 | T-06 | B4 | Info disclosure | Sensitive real-environment data committed in fixtures | Public datasets or lab captures only; secret scan in pre-commit and CI; provenance lint |
@@ -321,7 +327,7 @@ B1 threat report → agent · B2 agent → repository (bot token) · B3 PR → C
 | Question | Answer | Reason |
 |---|---|---|
 | Review policy for agent PRs | One human CODEOWNER approval plus all required checks | A solo-maintainer project can't require two reviewers; the blocking checks carry the rest |
-| Sabotage checks block or warn? | Block until the `filter-change-reviewed` label | Detection sabotage is the highest-impact threat; a warning is easy to miss |
+| Sabotage checks block or warn? | Block until a non-bot CODEOWNER approves the head commit | Detection sabotage is the highest-impact threat; a warning is easy to miss, and a label is bot-writable |
 
 ---
 
@@ -348,7 +354,7 @@ TTP extraction, gap planning, rule drafting, synthetic fixture drafting (always 
 
 ### 8.4 Evaluation (FR-016, G6)
 - **Benchmark set v1:** 20 public threat reports about Windows credential access. Labels come from public mappings first (ATT&CK technique references, SigmaHQ rules that cite the report), then the maintainer fills gaps; the labeling source is recorded per label.
-- **Held-out fixtures:** non-synthetic TP fixtures for the benchmark techniques that the agent can't see during runs.
+- **Held-out fixtures:** non-synthetic TP fixtures for the benchmark techniques, stored and isolated as in §5.6 so the agent can't see them during runs.
 - **Metrics:** extraction precision and recall; share of runs producing a PR that passes CI; held-out TP hit rate; benign-baseline hits; iterations; cost and latency per report; reviewer edit distance (on real PRs).
 - **Targets (from IDEA.md):** precision ≥ 0.8, recall ≥ 0.7, held-out TP hit rate ≥ 60%, cost ≤ USD 1.00 per report, report-to-PR < 15 minutes.
 - **Single model in v0.1;** a multi-model comparison is a v0.2 write-up.
@@ -382,9 +388,18 @@ If extraction or authoring fails, the agent opens an issue with the validated ex
 
 ## 11. Deployment and packaging
 - `forge` is a Python ≥ 3.11 package managed with `uv`; dependencies pinned in `uv.lock`.
-- CI: GitHub Actions. `ci.yml` (every PR: lint, sabotage-check, convert, fast tests, coverage, comment), `backend.yml` (nightly, `backend-test` label, `pipelines/` changes), `publish-coverage.yml` (on `main`: layer + summary to GitHub Pages).
+- CI: GitHub Actions. `ci.yml` (every PR: lint, sabotage-check, convert, fast tests, coverage), `comment.yml` (posts the PR comment), `backend.yml` (nightly, `backend-test` label, `pipelines/` changes), `publish-coverage.yml` (on `main`: layer + summary to GitHub Pages).
 - Backend tier: `docker-compose.yml` with one Elasticsearch node, security off, bound to localhost.
-- Agent: `forge agent run` inside `agent/Dockerfile` with the repo mounted and network limited to the model API.
+- Agent: `forge agent run` inside `agent/Dockerfile` with a sparse worktree mounted (no `agent/eval/`) and network limited to the model API.
+- Workflow permissions:
+
+| Workflow / job | Trigger | `permissions:` | Notes |
+|---|---|---|---|
+| `ci.yml` checks | `pull_request` | `contents: read` | Runs PR code, no secrets; uploads results as an artifact |
+| `ci.yml` sabotage gate | `pull_request`, `pull_request_review` | `contents: read`, `pull-requests: read` | Reads reviews to check the head-SHA approval |
+| `comment.yml` | `workflow_run` on `ci.yml` | `pull-requests: write`, `actions: read` | Never checks out PR code; only reads the artifact and posts or updates the comment, so fork PRs get comments without `pull_request_target` |
+| `backend.yml` | schedule, label, `pipelines/` paths | `contents: read` | No secrets needed |
+| `publish-coverage.yml` | push to `main` | `contents: read`, `pages: write`, `id-token: write` | Trusted code only |
 - Release (v0.1): tagged GitHub release with the package wheel, the coverage layer, and the eval report. The reusable GitHub Action and Vagrant/Terraform lab are v0.2.
 
 ## 12. Milestones and roadmap
@@ -408,6 +423,9 @@ If extraction or authoring fails, the agent opens an issue with the validated ex
 | Fixture storage | Git excerpts + pointers | Git LFS; all pointers | [ADR-0005](docs/adr/0005-fixture-storage.md) |
 
 ## 14. Decision log
+
+All decisions below are **proposed** until the maintainer merges the design PR. The ones that most change the project, and that the maintainer should confirm first, are D-01 (MVP focus), D-05 (Elasticsearch as execution backend), D-06 (agent design) and D-09 (review and sabotage policy).
+
 | # | Decision | Rationale | ADR | Date |
 |---|---|---|---|---|
 | D-01 | MVP is Windows credential access | Coherent story, two log sources, public telemetry | IDEA.md | 2026-12-09 |
@@ -418,7 +436,8 @@ If extraction or authoring fails, the agent opens an issue with the validated ex
 | D-06 | Fixed agent pipeline on the plain SDK | Testable, cheap, easy to evaluate | ADR-0004 | 2026-12-09 |
 | D-07 | Git excerpts for clean licenses, pointers otherwise | Fast CI, honest licensing | ADR-0005 | 2026-12-09 |
 | D-08 | Backend tier nightly/label/pipeline-change; agent as local CLI | Keeps NFR-001 and secrets out of CI | — | 2026-12-09 |
-| D-09 | Agent PRs need one CODEOWNER + checks; sabotage check blocks | Solo maintainer; highest-impact threat | — | 2026-12-09 |
+| D-09 | Agent PRs need one CODEOWNER + checks; sabotage check blocks until a non-bot CODEOWNER approves the head SHA | Solo maintainer; highest-impact threat; labels are bot-writable | — | 2026-12-09 |
+| D-11 | Held-out eval fixtures isolated from the agent | Keeps the agent metric from being self-graded | — | 2026-12-09 |
 | D-10 | Differential testing between tiers | Catches mapping errors a single engine hides | — | 2026-12-09 |
 
 ## 15. Spec backlog
@@ -441,21 +460,24 @@ If extraction or authoring fails, the agent opens an issue with the validated ex
 | 015 | Backtesting + Linux persistence scope | FR-014 | M5 |
 | 016 | Mutation testing | FR-015 | M6 |
 
-## 16. Design review (2026-12-09)
+## 16. Design self-review (2026-12-09)
+
+This is Claude's self-review against the checklist. The exit gate is the maintainer's approval, given by merging the design PR.
+
 | Checklist item | Result | Evidence |
 |---|---|---|
 | Every FR/NFR is testable and numbered | Pass | §2; each maps to a method in §10 |
 | Every component in §4 has a detailed design in §5 | Pass | §4.2 table links each to §5.x |
-| Threat model covers every trust boundary | Pass | §7.2 B1–B6 each have ≥1 threat in §7.3 |
+| Threat model covers every trust boundary | Pass | §7.2 B1–B6 each have ≥1 threat in §7.3 (T-01 to T-12) |
 | Every AI component has evaluation, failure modes, non-AI fallback | Pass | §8.3–8.5 |
 | Every NFR has a way to measure it in §10 | Pass | §2.2 measure column + §10 |
 | Non-goals explicit; MVP fits milestones | Pass | IDEA.md non-goals; M1–M4 = v0.1 |
 | Alternatives documented for each major decision | Pass | §13, ADR-0001 to ADR-0005 |
-| No `VERIFY:` items; standards cited with version | Pass | Versions pinned in §1.1 and D-02 |
+| No `VERIFY:` items; standards cited with version | Pass | Versions pinned in §1.1 and D-02; package facts cite version and module (§5.2, §5.3) |
 | Spec backlog covers the MVP | Pass | §15 specs 001–013 cover every MVP FR |
 
 **Reviewer concerns carried into specs**
-- *Staff security engineer:* the benign baseline is small at first, so TN cases prove less than they seem → spec 006 records the baseline's size and sources; backtesting in M5 grows it. Sabotage check must handle renamed selections → table tests in spec 009.
+- *Staff security engineer:* the benign baseline is small at first, so TN cases prove less than they seem → spec 006 records the baseline's size and sources; backtesting in M5 grows it. Sabotage check must handle renamed selections, tighter modifiers, added AND fields, `1 of` → `all of`, logsource changes and deletions → table tests in spec 009.
 - *SRE:* Elasticsearch in CI can be flaky → spec 007 adds health-check waits and separates infrastructure errors (exit code 3) from test failures.
 - *ML engineer:* 20 benchmark reports give wide confidence intervals → the eval report states sample size and intervals, and the set grows in v0.2.
 
