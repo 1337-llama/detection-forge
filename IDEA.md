@@ -2,10 +2,10 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft |
+| Status | Ready for design |
 | Theme | AI for Security |
 | Working name | Detection Forge (placeholder; check for collisions before publishing) |
-| Last updated | 2026-11-25 |
+| Last updated | 2026-12-09 |
 
 ## Elevator pitch
 
@@ -59,11 +59,15 @@ A reference implementation of "detection-as-code with AI in the loop" that other
 - Repo structure, a test fixture format, and a `forge` CLI (lint, convert, test, coverage)
 - CI pipeline: lint → convert (≥2 backends) → run tests → coverage layer → PR comment summary
 - **Two test tiers:** a fast in-process matcher for every PR, and a real backend (Elasticsearch/OpenSearch in Docker) nightly or on request
-- 15–25 rules in a focused scope, for example **Windows credential access + Linux persistence**
-- Fixtures from public datasets (for example OTRF Security-Datasets, Splunk attack_data; `VERIFY:` licenses)
-- **Agent v0:** report → TTP extraction → coverage gap check → draft rule + fixtures → validation loop → PR
+- **15 rules in one focused scope: Windows credential access (ATT&CK TA0006)** on Sysmon and the Windows Security log. See "MVP focus" below.
+- Conversion checked for **2 backends** (Elasticsearch ES|QL and Splunk SPL); execution tier runs **Elasticsearch only**
+- Fixtures from public datasets: Splunk attack_data (Apache-2.0) and OTRF Security-Datasets (license is ambiguous, so stored as pointers + fetch scripts; see design)
+- **Agent v0:** report (text or URL; PDF later) → TTP extraction → coverage gap check → draft rule + fixtures → validation loop → PR
 
 ### Later (v0.2+)
+- **Linux persistence on auditd** (moved out of the MVP after the stress test)
+- PDF report ingestion; OpenSearch as a second execution backend
+- Export of test cases to SigmaHQ's regression-test `info.yml` format, so rules can be contributed upstream with their tests
 - Lab automation: Atomic Red Team runs on Windows (Sysmon) and Linux (auditd), with captured logs exported as fixtures
 - False-positive estimation by backtesting against a large benign baseline
 - Mutation and evasion testing of rules (do small variants of the attack still trigger?)
@@ -83,7 +87,8 @@ A reference implementation of "detection-as-code with AI in the loop" that other
 
 | Existing tool / approach | What it does well | Gap this project fills |
 |---|---|---|
-| SigmaHQ rule repo + pySigma | Huge community rule set, conversion ecosystem, validation | `VERIFY:` extent of execution-based regression testing. Coverage honesty and AI authoring are not the focus |
+| SigmaHQ rule repo + pySigma | Huge community rule set, conversion ecosystem, validation, and **execution-based regression tests** (`regression_data/`: real EVTX/JSON samples, expected match counts, run on every PR) | Its tests are positive-only on a stand-in engine (evtx-sigma-checker or a converted `golang_expr` query). No independent benign baseline, no execution of the converted query on the target SIEM, no tagged/tested/validated coverage, no AI authoring |
+| pySigma SQLite / DuckDB backends | Local execution of Sigma rules against JSON logs | Building blocks, not a program. **This project uses the SQLite backend as its fast tier** |
 | Elastic `detection-rules` repo | Detection-as-code for one backend, with unit tests | Single backend; not an AI authoring loop with test gating |
 | Splunk `security_content` + attack_data | Rules tested against attack data | Single backend |
 | Elastic agent skills / Expel AI detection agent | AI-drafted rules | Vendor-specific; this is open, backend-agnostic, and has a published agent evaluation |
@@ -116,10 +121,41 @@ A reference implementation of "detection-as-code with AI in the loop" that other
 - **R2 Dataset licensing** for public telemetry. *Mitigation:* review each dataset's license; store pointers + fetch scripts instead of copies where needed.
 - **R3 Prompt injection** through threat reports, which are untrusted web content. *Mitigation:* sandboxed agent tools, no write access to CI config, and later MCP Bulwark.
 - **R4 Lab cost and complexity** (Windows VMs). *Mitigation:* start with public datasets; add the lab in v0.2.
-- **Q1** Fixtures in native log format (Sysmon/EVTX-as-JSON) or normalized (ECS/OCSF)?
-- **Q2** Which backends first? (Recommendation: Elasticsearch ES|QL or Lucene + Splunk SPL.)
-- **Q3** Fast-tier matcher: build a minimal in-process Sigma evaluator, or reuse an existing engine? (`VERIFY:` options such as Zircolite or Chainsaw and their licenses.)
-- **Q4** Which LLM and agent framework? (Provider-agnostic interface; Claude via tool use as the default candidate.)
+- **Q1** Fixture format → native Windows event JSON (resolved in design, ADR-0001)
+- **Q2** First backends → Elasticsearch ES|QL + Splunk SPL for conversion; Elasticsearch for execution (resolved in design)
+- **Q3** Fast tier → pySigma SQLite backend on in-memory SQLite (resolved in design, ADR-0002)
+- **Q4** LLM and agent framework → fixed pipeline on the plain Anthropic SDK behind a provider interface (resolved in design, ADR-0004)
+
+## MVP focus (decided 2026-12-09)
+
+**Windows credential access (TA0006) end to end**, about 15 rules across techniques such as OS Credential Dumping (T1003: LSASS memory, SAM, NTDS, DCSync), Steal or Forge Kerberos Tickets (T1558: Kerberoasting, AS-REP roasting), Credentials from Password Stores (T1555) and Unsecured Credentials (T1552).
+
+Why this scope:
+- It tells one coherent story an expert recognizes: "can we prove we detect credential theft?"
+- It needs only two log sources (Sysmon and the Security log), so one pySigma pipeline family and one fixture format.
+- Public telemetry for these techniques is plentiful, which makes the ≥80% "validated" target reachable without building a lab in v0.1.
+- Linux persistence doubled the log sources, pipelines and fixture formats for little extra story, so it moved to v0.2.
+
+## Stress test (2026-12-09)
+
+Reviewed as a skeptical principal engineer and as a hiring manager for a senior security engineering role.
+
+**Weakest assumptions**
+1. *"Agent PRs pass CI ≥60% of the time" proves little* if the agent also writes the fixtures CI runs. **Change:** agent quality is scored only against held-out, non-synthetic TP fixtures and the shared benign baseline, which the agent can't see or edit.
+2. *Extraction precision/recall labeled by the maintainer alone* is self-graded. **Change:** prefer benchmark reports whose techniques are already mapped publicly (ATT&CK references, SigmaHQ rules that cite the report), and record the labeling method.
+3. *"Real backend" tests assume the pipeline field mapping is right.* A wrong mapping makes rule and test both pass in the fast tier and fail in production. **Change:** run the same cases through both tiers and treat any disagreement as a failure (differential testing).
+
+**Scope too large for one person in about 3 months**
+- Two platforms, two execution backends, PDF parsing and a full agent were too much. Cut to one platform (Windows), one execution backend (Elasticsearch), text/URL reports only. Conversion to Splunk SPL stays because it is cheap and proves backend-agnosticism.
+
+**Prior art not accounted for**
+- SigmaHQ already runs execution-based regression tests on real samples. The differentiation is now stated precisely: independent true negatives, execution on the target SIEM, differential testing, honest coverage levels, and a measured agent.
+- pySigma ships SQLite and DuckDB backends meant for local validation, so there is no need to write a Sigma evaluator.
+
+**What would make it stand out**
+- A published agent evaluation with held-out telemetry and cost per accepted rule.
+- A detection-sabotage check that flags any widened `filter`/`not` condition and re-runs every existing TP case.
+- A coverage layer that shows the gap between "tagged" and "validated", which is the honest number most teams can't produce.
 
 ## Maintainer notes
 
