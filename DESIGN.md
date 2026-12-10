@@ -14,7 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
-| 1.8 | 2026-12-10 | §5.3, §15: spec 007 written; ADR-0006 (case-insensitive ES\|QL) proposed |
+| 1.8 | 2026-12-10 | §5.3, §15: spec 007 written; ADR-0006 (case-insensitive ES\|QL) proposed with spike results |
 | 1.7 | 2026-12-10 | §5.2: no project field-mapping pipeline (spec 004) |
 | 1.6 | 2026-12-10 | §15: specs 004–006 written |
 | 1.5 | 2026-12-09 | §5.3: case-insensitive matching requirement for specs 005/007 (PR #6 review) |
@@ -461,7 +461,7 @@ All decisions below were approved by the maintainer with the design on 2026-12-0
 | 004 | Test case format, fixture format, provenance + importers (and the decision on a project pipeline) | FR-005, NFR-008, ADR-0001, ADR-0005 | M2 |
 | 005 | Fast-tier evaluator | FR-003, NFR-001, ADR-0002 | M2 |
 | 006 | Seed rule set (15 rules), fixtures, benign baseline | G1, FR-005 | M2 |
-| 007 | Backend tier (Docker) + differential tests ([spec](specs/007-backend-tier/spec.md), Draft) | FR-004, FR-019, NFR-006, NFR-007, ADR-0006 | M3 |
+| 007 | Backend tier (Docker) + differential tests ([spec](specs/007-backend-tier/spec.md)) | FR-004, FR-019, NFR-006, NFR-007, ADR-0006 | M3 |
 | 008 | Coverage generator + diff | FR-006, NFR-002 | M3 |
 | 009 | Sabotage check + promotion check | FR-017, FR-018 | M3 |
 | 010 | Agent: report ingestion + TTP extraction | FR-008, T-01, T-10 | M4 |

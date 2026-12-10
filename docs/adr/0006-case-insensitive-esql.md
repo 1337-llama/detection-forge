@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed |
+| Status | Proposed (becomes Accepted when the maintainer merges the spec 007 PR) |
 | Date | 2026-12-10 |
 | Design sections | DESIGN.md §5.3 (case sensitivity), §5.2 |
 | Requirements affected | FR-004, FR-019, NFR-002 |
@@ -18,14 +18,33 @@ Sigma string matching is case-insensitive unless the `cased` modifier is used. T
 | C. Post-process the query string (regex replace) | No subclass | Fragile: string literals, escapes and `rlike` patterns are easy to corrupt; hard to test exhaustively | Risky |
 | D. Lowercase the fixtures at load time | Trivial | Hides real behavior; queries with uppercase literals silently miss; the differential test can no longer catch case bugs | Defeats FR-019 |
 
-## Decision
-We will use **option A**, provided the spec 007 spike (task T1) confirms the two VERIFY items below. If either fails, we fall back to **option B** and record the result here.
+## Spike results (2026-12-10)
+Run [48662705101](https://github.com/1337-llama/detection-forge/actions/runs/48662705101) on branch `spike/007-es-case`: Elasticsearch 9.5.7 single node, one mixed-case document (`Image = C:\Windows\System32\LSASS.EXE`, `GrantedAccess = 0X1410`), dynamic template as in option A.
 
-- VERIFY: ES|QL on Elasticsearch 9.5 evaluates `==`, `like`, `starts_with` and `ends_with` against the normalized (lowercased) doc values of a `keyword` field with a `lowercase` normalizer. Check with a mixed-case document and each operator.
-- VERIFY: `rlike` against a plain `keyword` sub-field (no normalizer) matches case-sensitively, so `re` keeps Sigma semantics and `re|i` can be expressed with `(?i)`. Check against the Elasticsearch regular expression syntax docs for 9.5.
+| Check | Rows | Meaning |
+|---|---|---|
+| `Image == "<lowercase path>"` | 1 | Equality compares normalized doc values |
+| `Image == "<mixed-case path>"` | 1 | Equality also normalizes the literal |
+| `ends_with`, `starts_with`, `like` (contains, wildcard) with lowercase literals | 1 each | Pattern operators work on normalized values, so literals must be lowercased |
+| `GrantedAccess == "0x1410"` | 1 | Hex values match across case |
+| `Image.cased rlike ".*LSASS\\.EXE"` / `".*lsass\\.exe"` | 1 / 0 | `rlike` on the `cased` sub-field is case-sensitive, as Sigma `re` requires |
+| `Image.cased rlike "(?i).*lsass\\.exe"` | 0 | Inline `(?i)` is **not** supported (Lucene regex syntax) |
+| `Image.cased == "<exact original>"` | 1 | `cased` modifier can use the sub-field |
+| ES\|QL result values | lowercased | Returned field values are the normalized ones; the `cased` sub-field returns the original |
+| `from * \| stats count(*) by _index` (with `metadata _index`) | `other-index`, `forge-spike` | `*` skips hidden/system indices but reads **every** other index |
+
+Both VERIFY items are resolved: the first holds, and the second holds for case-sensitive `re`; `re|i` can't use an inline flag.
+
+## Decision
+We will use **option A**:
+- Every string field is `keyword` with a `lowercase` normalizer and a `cased` sub-field (`pipelines/es_index_template.json`).
+- `ForgeESQLBackend` lowercases plain (non-`cased`) string values for every operator, and sends `re` and `cased` comparisons to `<field>.cased`.
+- `re|i` raises a conversion error naming this ADR (no seed rule uses it). A later spec can add it by lowercasing the pattern's literal characters, with tests.
+- Because the generated query reads `from *`, the backend runner refuses to run (exit 2, "cluster is not dedicated") when any non-hidden index other than its own exists. The committed ES\|QL stays deployable, with no test-only index name in it.
 
 ## Consequences
 - `pipelines/es_index_template.json` becomes part of the detection contract. Anyone deploying the ES|QL output should use the same template; the README says so.
 - The `esql` golden files regenerate once, in the spec 007 PR, and the diff is reviewed as a behavior change.
+- Results are returned lowercased, so any future feature that shows matched values must read the `cased` sub-field.
 - `ForgeESQLBackend` lives in `forge/` and is registered in `pipelines/forge.yml` in place of the stock `esql` backend; Splunk and SQLite are unchanged.
 - Revisit if a later `pySigma-backend-elasticsearch` release adds a case-insensitive option, or if ES|QL gains case-insensitive operators.

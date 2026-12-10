@@ -1,7 +1,7 @@
 # Plan 007: Backend tier and differential tests
 
 ## Approach
-1. **Spike first (T1).** In a scratch branch, run Elasticsearch 9.5 in GitHub Actions as a service container (this environment's Docker can't pull images) and check the ADR-0006 VERIFY items with a mixed-case document and every operator our rules use. Record the results in ADR-0006 and set it to Accepted, or switch to option B.
+1. **Spike (T1, done).** Elasticsearch 9.5.7 in GitHub Actions confirmed option A; results are in ADR-0006.
 2. `forge/esql.py`: `ForgeESQLBackend(ESQLBackend)` lowercases non-`cased` plain string values and routes `re`/`cased` comparisons to `<field>.cased`. Register it in `pipelines/forge.yml` as the `esql` target; regenerate the `esql` golden files.
 3. `pipelines/es_index_template.json`: a dynamic template maps every string to `keyword` with a `lowercase` normalizer and a `cased` sub-field; `EventID` stays `keyword` too, matching the fast tier's text affinity.
 4. `forge/backend_es.py`: a small client on `urllib` (no new dependency): health wait, create index, `_bulk`, refresh, `_query`, delete. Errors map to `BackendUnavailable` (exit 3).
@@ -37,5 +37,5 @@
 |---|---|
 | ADR-0006 VERIFY items fail | Option B fallback is designed in; the spike decides before any build code |
 | ES container flaky in CI | Health wait, exit 3 for infrastructure, one retry of the job at most |
-| `from *` in the generated query reads other indices | One data index exists at a time; the test asserts the cluster holds only that index plus hidden system indices (VERIFY in T1 that `*` skips hidden indices) |
+| `from *` in the generated query reads other indices | Spike confirmed `*` skips hidden indices but reads all others; the runner refuses a non-dedicated cluster (AC-2a) |
 | Heap too large for 8 GB laptops | 1 GB heap in compose; documented |
