@@ -192,12 +192,16 @@ def fixtures() -> None:
 @click.argument("src", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--out", type=click.Path(dir_okay=False, path_type=Path), required=True)
 @click.option("--where", "wheres", multiple=True, help="Field=value or Field~substring (case-insensitive).")
+@click.option("--exclude", "excludes", multiple=True,
+              help="Drop events matching Field=value or Field~substring (repeatable, any match drops).")
+@click.option("--every", type=int, default=1, help="Keep every Nth event after filtering (sampling).")
 @click.option("--limit", type=int, default=None)
 @click.option("--origin", required=True, help="Dataset and file the events come from.")
 @click.option("--url", default=None)
 @click.option("--license", "license_id", required=True, help="SPDX license id of the source dataset.")
 @click.option("--benign-reason", default=None, help="Why these events are benign (baseline fixtures).")
-def fixtures_import(source, src, out, wheres, limit, origin, url, license_id, benign_reason) -> None:
+def fixtures_import(source, src, out, wheres, excludes, every, limit, origin, url, license_id,
+                    benign_reason) -> None:
     """Import events from a public dataset file into a JSONL fixture plus sidecar."""
     from .fixtures import FixtureError, Where, import_attack_data
 
@@ -206,7 +210,8 @@ def fixtures_import(source, src, out, wheres, limit, origin, url, license_id, be
         sys.exit(2)
     try:
         n = import_attack_data(src, out, [Where.parse(w) for w in wheres], limit, origin, url,
-                               license_id, benign_reason=benign_reason)
+                               license_id, benign_reason=benign_reason,
+                               exclude=[Where.parse(x) for x in excludes], every=every)
     except FixtureError as e:
         click.echo(f"error: {e}", err=True)
         sys.exit(1)

@@ -1,0 +1,12 @@
+source: public-dataset
+origin: splunk/attack_data T1589.002/kerberos_user_enumeration/windows-xml.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: facc69bd4e02d90b9278007afc79afb2ad4fc07a7abb7c4ac248ce9bd1d71ae3
+trimmed_from: e9d5b9349bc3a1785a3105fc142e3add2ec51432726679541f068ec6f2e56a5f
+filters:
+- Channel=Security
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1589.002/kerberos_user_enumeration
+benign_reason: Events from a public capture of a technique outside TA0006 (T1589.002
+  Gather Victim Identity Information, Kerberos user enumeration). Selected by channel
+  and event type only.

@@ -100,15 +100,41 @@ class Where:
         return f"{self.field}{'~' if self.contains else '='}{self.value}"
 
 
-def iter_attack_data_xml(path: Path):
+def iter_attack_data_xml(path: Path, skipped: list[int] | None = None):
+    """Yield one flattened event per <Event>...</Event> record.
+
+    Most records are one line, but a field such as CommandLine can contain
+    newlines, so a record continues until a line ends with </Event>. Some
+    attack_data files mix in non-XML lines (JSON events, separators); a line
+    outside a record that does not start with <Event is skipped and, if
+    `skipped` is given, counted in skipped[0].
+    """
+    buf: list[str] = []
+    size = start = 0
     with open(path, "r", encoding="utf-8", errors="replace") as f:
         for n, line in enumerate(f, 1):
-            line = line.strip()
-            if not line:
-                continue
-            if len(line) > MAX_INPUT_LINE:
-                raise FixtureError(f"{path}:{n}: line longer than {MAX_INPUT_LINE} bytes")
-            yield flatten_xml_event(line)
+            line = line.rstrip("\r\n")
+            if not buf:
+                if not line.strip():
+                    continue
+                if not line.lstrip().startswith("<Event"):
+                    if skipped is not None:
+                        skipped[0] += 1
+                    continue
+                start = n
+            buf.append(line)
+            size += len(line) + 1
+            if size > MAX_INPUT_LINE:
+                raise FixtureError(f"{path}:{start}: event longer than {MAX_INPUT_LINE} bytes")
+            if line.rstrip().endswith("</Event>"):
+                try:
+                    ev = flatten_xml_event("\n".join(buf).strip())
+                except ET.ParseError as e:
+                    raise FixtureError(f"{path}:{start}: malformed event XML: {e}") from None
+                yield ev
+                buf, size = [], 0
+    if buf:
+        raise FixtureError(f"{path}:{start}: unterminated event at end of file")
 
 
 def to_jsonl(events: list[dict]) -> bytes:
@@ -121,10 +147,18 @@ def sidecar_path(jsonl: Path) -> Path:
 
 def import_attack_data(src: Path, out: Path, where: list[Where], limit: int | None,
                        origin: str, url: str | None, license_id: str, source: str = "public-dataset",
-                       benign_reason: str | None = None, today: str | None = None) -> int:
-    events = []
-    for ev in iter_attack_data_xml(src):
-        if all(w.matches(ev) for w in where):
+                       benign_reason: str | None = None, today: str | None = None,
+                       exclude: list[Where] | None = None, every: int = 1) -> int:
+    """Keep events matching all `where` and no `exclude`; then every `every`-th of those."""
+    if every < 1:
+        raise FixtureError("--every must be >= 1")
+    exclude = exclude or []
+    events, kept, skipped = [], 0, [0]
+    for ev in iter_attack_data_xml(src, skipped):
+        if all(w.matches(ev) for w in where) and not any(x.matches(ev) for x in exclude):
+            kept += 1
+            if (kept - 1) % every:
+                continue
             events.append(ev)
             if limit and len(events) >= limit:
                 break
@@ -138,7 +172,9 @@ def import_attack_data(src: Path, out: Path, where: list[Where], limit: int | No
         "source": source, "origin": origin, "license": license_id,
         "retrieved_at": today or dt.date.today().isoformat(),
         "sha256": sha256_bytes(data), "trimmed_from": sha256_file(src),
-        "filters": [str(w) for w in where] + ([f"limit={limit}"] if limit else []),
+        "filters": ([f"xml-only (skipped {skipped[0]} non-XML lines)"] if skipped[0] else [])
+                   + [str(w) for w in where] + [f"not {x}" for x in exclude]
+                   + ([f"every={every}"] if every > 1 else []) + ([f"limit={limit}"] if limit else []),
     }
     if url:
         side["url"] = url

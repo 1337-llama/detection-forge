@@ -1,0 +1,13 @@
+source: public-dataset
+origin: splunk/attack_data T1087.002/4662_ad_enum/4662_priv_events.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: 1a67e72bff3d45cb40729421264c86fae92f3db4b8bd80c313cf3ac96ad3cc26
+trimmed_from: 1bad18760ace634ca3163b3409b5e5d06478d62e2c56ff6db8b3120eaf2bd38c
+filters:
+- xml-only (skipped 1 non-XML lines)
+- Channel=Security
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1087.002/4662_ad_enum
+benign_reason: Events from a public capture of a technique outside TA0006 (T1087.002
+  Domain Account Discovery, AD object enumeration). Selected by channel and event
+  type only.
