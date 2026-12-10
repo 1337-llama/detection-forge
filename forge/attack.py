@@ -63,3 +63,18 @@ def load_techniques(lock: AttackLock, root: Path) -> frozenset[str]:
             if ref.get("source_name") == "mitre-attack" and ref.get("external_id"):
                 ids.add(ref["external_id"].upper())
     return frozenset(ids)
+
+
+def load_technique_names(lock: AttackLock, root: Path) -> dict[str, str]:
+    """Return {technique ID: name} for active techniques, from the hash-checked bundle."""
+    active = load_techniques(lock, root)  # verifies presence and hash
+    bundle = json.loads(bundle_path(lock, root).read_text(encoding="utf-8"))
+    names: dict[str, str] = {}
+    for obj in bundle.get("objects", []):
+        if obj.get("type") != "attack-pattern" or obj.get("revoked") or obj.get("x_mitre_deprecated"):
+            continue
+        for ref in obj.get("external_references", []):
+            tid = str(ref.get("external_id", "")).upper()
+            if ref.get("source_name") == "mitre-attack" and tid in active:
+                names[tid] = str(obj.get("name", ""))
+    return names

@@ -1,0 +1,25 @@
+{
+  "base": "base",
+  "changes": [
+    {
+      "name": "OS Credential Dumping",
+      "new": "validated",
+      "old": "none",
+      "technique": "T1003"
+    },
+    {
+      "name": "LSASS Memory",
+      "new": "validated",
+      "old": "none",
+      "technique": "T1003.001"
+    },
+    {
+      "name": "Kerberoasting",
+      "new": "tested",
+      "old": "tagged",
+      "technique": "T1558.003"
+    }
+  ],
+  "gained": 3,
+  "lost": 0
+}

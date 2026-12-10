@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "forge test --json-out results",
+  "type": "object",
+  "required": ["results", "errors"],
+  "properties": {
+    "errors": {"type": "array", "items": {"type": "string"}},
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule_id", "case", "kind", "status", "tier"],
+        "properties": {
+          "rule_id": {"type": "string"},
+          "case": {"type": "string"},
+          "kind": {"enum": ["true_positive", "true_negative"]},
+          "status": {"enum": ["pass", "fail", "error"]},
+          "tier": {"enum": ["sqlite", "elastic", "differential"]}
+        }
+      }
+    }
+  }
+}

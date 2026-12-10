@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Ready |
+| Status | In progress |
 | Traces to | FR-006, FR-007 (coverage row), NFR-001, NFR-002, DESIGN.md §5.4, D-12, D-13, D-14 |
 | Milestone | M3 |
 | Depends on | Specs 001, 003, 005, 006 |

@@ -139,3 +139,48 @@ def test_truncation_cuts_on_row_boundary(tmp_path):  # spec 005 AC-7
     assert rows and all(ln.endswith("|") and len(ln) > 1900 for ln in rows)
     assert body.endswith("_Truncated: see the CI artifact for the full results._\n")
     assert len(body) <= MAX_COMMENT_CHARS
+
+
+# --- spec 008 AC-8: coverage section and comment row ---
+
+def _cov_dir(tmp_path, changes=None):
+    d = tmp_path / "cov"
+    d.mkdir()
+    (d / "layer.json").write_text(json.dumps({"techniques": [
+        {"techniqueID": "T1003", "showSubtechniques": True},
+        {"techniqueID": "T1003.001", "score": 3}, {"techniqueID": "T1649", "score": 1}]}))
+    if changes is not None:
+        lost = sum(c["new"] == "none" for c in changes)
+        (d / "diff.json").write_text(json.dumps({"base": "main", "gained": len(changes) - lost, "lost": lost,
+                                                 "changes": changes}))
+    return d
+
+
+def test_summary_coverage_section_and_row(tmp_path):
+    ch = [{"technique": "T1649", "name": "Steal or Forge <b>Certs</b>", "old": "validated", "new": "none"}]
+    s = summarize(SHA, None, None, None, _cov_dir(tmp_path, ch))
+    assert s["coverage"]["counts"] == {"tagged": 1, "tested": 0, "validated": 1}
+    data, problem = load_artifact(write(tmp_path, s))
+    assert problem is None
+    body = render(data)
+    assert "| Coverage | ✅ built | 1 validated, 0 tested, 1 tagged; 0 gained, 1 lost ⚠️ |" in body
+    assert "### Coverage changes" in body and "<b>" not in body
+
+
+def test_coverage_missing_dir_is_reported(tmp_path):
+    s = summarize(SHA, None, None, None, tmp_path / "nope")
+    assert not s["coverage"]["ok"] and "missing" in s["coverage"]["error"]
+    assert load_artifact(write(tmp_path, s))[1] is None
+    assert "Coverage error" in render(s)
+
+
+def test_coverage_changes_capped_in_comment(tmp_path):
+    ch = [{"technique": f"T{1000 + i}", "name": "n", "old": "none", "new": "tagged"} for i in range(30)]
+    body = render(summarize(SHA, None, None, None, _cov_dir(tmp_path, ch)))
+    assert body.count("| none | tagged |") == 20 and "10 more change(s)" in body
+
+
+def test_coverage_bad_technique_id_fails_schema(tmp_path):
+    s = summarize(SHA, None, None, None, _cov_dir(tmp_path, []))
+    s["coverage"]["changes"] = [{"technique": "x; rm", "old": "none", "new": "tagged"}]
+    assert load_artifact(write(tmp_path, s))[1] == "artifact does not match the summary schema"

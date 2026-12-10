@@ -28,6 +28,7 @@ uv run forge convert                  # ES|QL, SPL and SQLite queries into build
 uv run forge fixtures fetch           # fetch-on-demand fixtures into .cache/fixtures/
 uv run forge cases check              # validate test cases, fixtures and provenance
 uv run forge test --require-coverage  # run TP/TN cases in in-memory SQLite (fast tier)
+uv run forge coverage --diff main     # ATT&CK layer, summary.md and diff.json into coverage/
 
 # Backend tier (spec 007): real Elasticsearch, then both tiers compared
 docker compose -f docker-compose.backend.yml up -d
@@ -67,8 +68,11 @@ Dropped or retired:
 
 Known limits: 7 of the 15 rules have a TP only on the capture they were written against, because attack_data has only one usable capture for those techniques. Two rules have vacuous TN cases (see [TRIAGE.md](tests/benign/TRIAGE.md)). Spec 016 mutation tests are the planned check against overfitting.
 
+## ATT&CK coverage (spec 008)
+`forge coverage` scores each technique as **tagged** (an active rule carries the tag), **tested** (a passing TP case and no failing case) or **validated** (a passing TP case on `lab` or `public-dataset` telemetry), with no roll-up from sub-techniques to parents ([DESIGN.md D-12](DESIGN.md#14-decision-log)). Load `coverage/layer.json` in [ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/) (layer format v4.5). The seed set has 12 techniques at **validated**. A rule tagged with several techniques credits all of them from the same TP case, so the summary lists each technique's rules. PRs get a coverage row and a list of changed techniques in the CI comment; `main` builds the layer as a `coverage-layer` artifact.
+
 ## Next steps
-1. Spec 008 onward toward v0.1: coverage layers, sabotage check, authoring agent, eval (see `DESIGN.md` §15).
+1. Spec 009 onward toward v0.1: sabotage check, authoring agent, eval (see `DESIGN.md` §15).
 
 Deploying the ES|QL output: use `pipelines/es_index_template.json` (lowercase-normalized `keyword` strings with a `cased` sub-field, `EventID` as `long`). Without it, matching is case-sensitive and differs from Sigma ([ADR-0006](docs/adr/0006-case-insensitive-esql.md)).
 

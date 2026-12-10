@@ -77,3 +77,27 @@ def test_compose_pins_image_and_binds_localhost():  # spec 007 AC-6
     assert re.fullmatch(r"elasticsearch:\d+\.\d+\.\d+", es["image"])
     assert es["ports"] == ["127.0.0.1:9200:9200"]
     assert es["environment"]["ES_JAVA_OPTS"] == "-Xms1g -Xmx1g"
+
+
+def test_ci_builds_coverage_twice_and_gates():  # spec 008 AC-8
+    ci = load("ci.yml")
+    steps = ci["jobs"]["checks"]["steps"]
+    assert steps[0]["with"]["fetch-depth"] == 0
+    cov = next(s for s in steps if s.get("id") == "coverage")
+    assert cov["run"].count("forge coverage --results build/tests.json --diff \"$BASE_SHA\"") == 2
+    assert "diff -r build/coverage build/coverage-rerun" in cov["run"]
+    assert cov["env"]["BASE_SHA"] == "${{ github.event.pull_request.base.sha }}"
+    summ = next(s for s in steps if s.get("name") == "Summarize")
+    assert "--coverage-dir build/coverage" in summ["run"]
+    assert "steps.coverage.outcome" in steps[-1]["if"]
+    assert any(s.get("with", {}).get("name") == "coverage" for s in steps)
+
+
+def test_publish_coverage_trusted_and_read_only():  # spec 008 AC-9
+    p = load("publish-coverage.yml")
+    assert p["on"] == {"push": {"branches": ["main"]}}
+    assert p["permissions"] == {"contents": "read"}
+    text = (WF / "publish-coverage.yml").read_text()
+    assert "secrets." not in text and "pages:" not in text.split("permissions:", 1)[1].split("jobs:", 1)[0]
+    run = " ".join(s.get("run", "") for s in p["jobs"]["coverage"]["steps"])
+    assert "forge coverage --results build/tests.json" in run
