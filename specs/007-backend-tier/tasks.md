@@ -6,4 +6,4 @@
 - [x] T4: Pluggable tiers, `--backend elastic`, `--differential`; tests (AC-1, AC-3)
 - [x] T5: `docker-compose.backend.yml`, README quickstart (AC-6)
 - [x] T6: `backend.yml` with pins, triggers and timing; double-run compare (AC-7, AC-8)
-- [ ] T7: Full seed set green in both tiers with no disagreement (AC-9)
+- [x] T7: Full seed set green in both tiers with no disagreement (AC-9). Evidence: backend run 48665224766 on PR #13. It has 363/363 results (121 sqlite + 121 elastic + 121 differential), two runs with identical JUnit apart from timing, and 15 s for the differential run (NFR-007 budget 900 s). The first real run found two engine differences, fixed at their cause in `forge/` (no rule or case edits): ES|QL rejects unmapped columns, so the runner now maps referenced fields; and `not null` drops rows, so negation is written as `not coalesce(X, false)`.
