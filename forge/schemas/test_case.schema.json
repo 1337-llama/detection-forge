@@ -3,20 +3,115 @@
   "title": "Detection Forge test case file",
   "type": "object",
   "additionalProperties": false,
-  "required": ["rule", "cases"],
+  "required": [
+    "rule",
+    "cases"
+  ],
   "properties": {
-    "rule": {"type": "string", "format": "uuid"},
-    "cases": {"type": "array", "minItems": 1, "items": {
-      "type": "object", "additionalProperties": false,
-      "required": ["name", "type", "fixture", "expect"],
-      "properties": {
-        "name": {"type": "string", "minLength": 1, "maxLength": 200},
-        "type": {"enum": ["true_positive", "true_negative"]},
-        "fixture": {"type": "string", "pattern": "^(fixtures|tests/benign)(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+\\.(jsonl|yml)$", "not": {"pattern": "(^|/)\\.\\.?(/|$)"}},
-        "expect": {"type": "object", "additionalProperties": false, "minProperties": 1,
-          "properties": {"min_hits": {"type": "integer", "minimum": 0},
-                         "max_hits": {"type": "integer", "minimum": 0}}},
-        "notes": {"type": "string"}
-      }}}
+    "rule": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type",
+          "fixture",
+          "expect"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "type": {
+            "enum": [
+              "true_positive",
+              "true_negative"
+            ]
+          },
+          "fixture": {
+            "type": "string",
+            "pattern": "^(fixtures|tests/benign)(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+\\.(jsonl|yml)$",
+            "not": {
+              "pattern": "(^|/)\\.\\.?(/|$)"
+            }
+          },
+          "expect": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "min_hits": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "max_hits": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "true_positive"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "expect": {
+                  "required": [
+                    "min_hits"
+                  ],
+                  "properties": {
+                    "min_hits": {
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "true_negative"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "then": {
+              "properties": {
+                "expect": {
+                  "required": [
+                    "max_hits"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
   }
 }

@@ -271,3 +271,18 @@ def test_bad_ref_exits_2(seed_repo, tmp_path):  # AC-4
     r = CliRunner().invoke(main, ["sabotage-check", "--root", str(seed_repo), "--base", "nope",
                                   "--out", str(tmp_path / "r.json")])
     assert r.exit_code == 2 and "does not resolve" in r.output
+
+
+def test_same_id_copy_cannot_shadow_a_narrowed_rule(seed_repo, tmp_path):  # AC-2 SB011 (duplicate ids)
+    f = seed_repo / "rules/windows/credential_access/lsass_memory_access_suspicious_rights.yml"
+    original = f.read_text()
+    d = yaml.safe_load(original)
+    d["detection"]["filter_sneaky"] = {"SourceImage|endswith": "\\procdump.exe"}
+    d["detection"]["condition"] = f"({d['detection']['condition']}) and not filter_sneaky"
+    f.write_text(yaml.safe_dump(d, sort_keys=False))
+    (seed_repo / "rules/windows/zz_copy.yml").write_text(original)  # unchanged copy that sorts later
+    assert run_check(seed_repo, tmp_path / "r.json").exit_code == 1
+    rep = json.loads((tmp_path / "r.json").read_text())
+    dup = next(r for r in rep["rules"] if r["rule_id"] == f"duplicate:{d['id']}")
+    assert dup["flags"][0]["code"] == "SB011"
+    assert "lsass_memory_access_suspicious_rights.yml" in dup["file"] and "zz_copy.yml" in dup["file"]

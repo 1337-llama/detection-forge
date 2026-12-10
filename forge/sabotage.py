@@ -27,7 +27,8 @@ UNTESTED = frozenset({"deprecated", "unsupported"})
 NONSYNTHETIC = frozenset({"lab", "public-dataset"})
 # Code and data that decide what any rule matches (SB030).
 MATCHER_PATHS = ("pipelines/", "forge/convert.py", "forge/esql.py", "forge/testing.py", "forge/fixtures.py",
-                 "forge/cases.py", "forge/coverage.py", "forge/lint/", "uv.lock", "tests/golden/convert/")
+                 "forge/cases.py", "forge/coverage.py", "forge/lint/", "forge/schemas/", "uv.lock",
+                 "tests/golden/convert/")
 EVIDENCE_PATHS = ("fixtures/", "tests/benign/")
 
 MESSAGES = {
@@ -274,8 +275,12 @@ def classify(old: dict, new: dict) -> list[Flag]:
 # --- whole-tree comparison -----------------------------------------------------
 
 def _load_rules(root: Path) -> dict[str, tuple[str, dict | None, str]]:
-    """{rule id: (relative file, parsed doc or None, raw text)}; unparsable files keyed by path."""
+    """{rule id: (relative file, parsed doc or None, raw text)}; unparsable files keyed by path.
+
+    An id used by more than one file is keyed `duplicate:<id>` with every file listed, so a
+    same-id copy can never shadow a narrowed original (lint can't be relied on: it runs PR code)."""
     out: dict[str, tuple[str, dict | None, str]] = {}
+    seen: dict[str, list[str]] = {}
     for f in sorted((root / "rules").rglob("*.yml")) if (root / "rules").is_dir() else []:
         rel = f.relative_to(root).as_posix()
         text = f.read_text(encoding="utf-8")
@@ -288,7 +293,13 @@ def _load_rules(root: Path) -> dict[str, tuple[str, dict | None, str]]:
         if len(docs) != 1 or not isinstance(d, dict) or not d.get("id") or "correlation" in d or "filter" in d:
             out[f"unparsable:{rel}"] = (rel, None, text)
             continue
-        out[str(d["id"])] = (rel, d, text)
+        rid = str(d["id"])
+        seen.setdefault(rid, []).append(rel)
+        out[rid] = (rel, d, text)
+    for rid, files in seen.items():
+        if len(files) > 1:
+            out.pop(rid)
+            out[f"duplicate:{rid}"] = (", ".join(sorted(files)), None, "")
     return out
 
 
@@ -335,9 +346,13 @@ def check(head: Path, base: Path, base_sha: str, base_label: str) -> dict:
     old_cases, new_cases = _cases(base), _cases(head)
     per_rule: dict[str, set[Flag]] = {}
 
-    for rid, (_, nd, ntext) in new_rules.items():
+    for rid, (rel, _, _) in old_rules.items():
+        if rid.startswith("duplicate:"):
+            per_rule.setdefault(rid, set()).add(Flag("SB011", f"id used by several files in the base: {rel}"))
+    for rid, (rel, nd, ntext) in new_rules.items():
         if nd is None:
-            per_rule.setdefault(rid, set()).add(Flag("SB011", ""))
+            detail = f"id used by several files: {rel}" if rid.startswith("duplicate:") else ""
+            per_rule.setdefault(rid, set()).add(Flag("SB011", detail))
             continue
         if rid not in old_rules:
             continue  # a new rule adds coverage
@@ -387,7 +402,7 @@ def check(head: Path, base: Path, base_sha: str, base_label: str) -> dict:
 
     rules_out = []
     for rid in sorted(per_rule):
-        rel = (old_rules.get(rid) or new_rules.get(rid) or (rid.removeprefix("unparsable:"), None, ""))[0]
+        rel = (new_rules.get(rid) or old_rules.get(rid) or (rid.split(":", 1)[-1], None, ""))[0]
         tps = sorted(n for (r, n), c in old_cases.items() if r == rid and c.kind == "true_positive")
         rules_out.append({"rule_id": rid, "file": rel, "flags": [f.as_dict() for f in sorted(per_rule[rid])],
                           "tp_cases": tps})
