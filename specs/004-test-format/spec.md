@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Ready |
+| Status | Done |
 | Traces to | FR-005 (structure), NFR-008, ADR-0001, ADR-0005, threats T-06, T-09 |
 | Milestone | M2 |
 | Depends on | Spec 001 |
