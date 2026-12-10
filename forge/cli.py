@@ -150,7 +150,7 @@ def fixtures() -> None:
 @click.option("--limit", type=int, default=None)
 @click.option("--origin", required=True, help="Dataset and file the events come from.")
 @click.option("--url", default=None)
-@click.option("--license", "license_id", default="Apache-2.0", show_default=True)
+@click.option("--license", "license_id", required=True, help="SPDX license id of the source dataset.")
 @click.option("--benign-reason", default=None, help="Why these events are benign (baseline fixtures).")
 def fixtures_import(source, src, out, wheres, limit, origin, url, license_id, benign_reason) -> None:
     """Import events from a public dataset file into a JSONL fixture plus sidecar."""

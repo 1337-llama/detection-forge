@@ -102,6 +102,8 @@ def check_integrity(root: Path, cases: list[Case]) -> list[str]:
             errors.append(f"{rel}: SHA-256 does not match its sidecar")
         if rel.startswith(BENIGN_DIR) and meta["source"] == "synthetic":
             errors.append(f"{rel}: benign baseline fixtures can't be synthetic")
+        if rel.startswith(BENIGN_DIR) and not meta.get("benign_reason"):
+            errors.append(f"{rel}: benign baseline sidecar needs benign_reason")
     return errors
 
 

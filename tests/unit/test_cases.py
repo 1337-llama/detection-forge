@@ -63,6 +63,21 @@ def test_hash_mismatch_and_license(tmp_path):  # AC-6
     assert "does not match its sidecar" in r.output and "GPL-3.0" in r.output and r.exit_code == 1
 
 
+def test_path_traversal_rejected(tmp_path):  # review: '..' escape
+    setup_repo(tmp_path, [TP, dict(TN, fixture="tests/benign/../../fixtures/attack_data/tp.jsonl")])
+    r = check(tmp_path)
+    assert r.exit_code == 1
+
+
+def test_benign_reason_required(tmp_path):
+    setup_repo(tmp_path, [TP, TN])
+    side = tmp_path / "tests/benign/bg.provenance.yml"
+    meta = yaml.safe_load(side.read_text())
+    del meta["benign_reason"]
+    side.write_text(yaml.safe_dump(meta))
+    assert "needs benign_reason" in check(tmp_path).output
+
+
 def test_coverage_gaps(tmp_path):  # AC-7
     setup_repo(tmp_path, [TP, dict(TN, fixture="fixtures/attack_data/tp.jsonl")])
     r = check(tmp_path)

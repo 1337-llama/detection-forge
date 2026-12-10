@@ -14,7 +14,7 @@ SAMPLE = Path(__file__).parent / "samples" / "attack_data_sample.log"
 def imp(tmp_path, *args):
     out = tmp_path / "fixtures" / "x.jsonl"
     r = CliRunner().invoke(main, ["fixtures", "import", "--source", "attack-data-xml", str(SAMPLE),
-                                  "--out", str(out), "--origin", "sample", *args])
+                                  "--out", str(out), "--origin", "sample", "--license", "Apache-2.0", *args])
     return r, out
 
 
@@ -67,18 +67,48 @@ def _pointer(root, url, sha):
     return p
 
 
-def test_fetch_ok_and_cached(tmp_path):  # AC-5
-    src = tmp_path / "remote.jsonl"
-    src.write_text('{"EventID": 1}\n')
-    _pointer(tmp_path, src.as_uri(), sha256_file(src))
+class _Resp:
+    def __init__(self, data): self.data = data
+    def read(self, n=-1): return self.data
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+
+
+def _serve(monkeypatch, data):
+    monkeypatch.setattr("forge.fixtures.urllib.request.urlopen", lambda url, timeout: _Resp(data))
+
+
+def test_fetch_ok_and_cached(tmp_path, monkeypatch):  # AC-5
+    data = b'{"EventID": 1}\n'
+    _serve(monkeypatch, data)
+    import hashlib
+    _pointer(tmp_path, "https://example.com/p.jsonl", hashlib.sha256(data).hexdigest())
     assert fetch_pointers(tmp_path) == []
-    assert (tmp_path / ".cache/fixtures/p.jsonl").read_text() == src.read_text()
+    assert (tmp_path / ".cache/fixtures/p.jsonl").read_bytes() == data
 
 
-def test_fetch_hash_mismatch(tmp_path):  # AC-5
-    src = tmp_path / "remote.jsonl"
-    src.write_text("x\n")
-    _pointer(tmp_path, src.as_uri(), "0" * 64)
+def test_fetch_rejects_non_https_pointer(tmp_path, monkeypatch):
+    _serve(monkeypatch, b"x")
+    _pointer(tmp_path, "file:///etc/passwd", "0" * 64)
+    errs = fetch_pointers(tmp_path)
+    assert len(errs) == 1 and "invalid pointer" in errs[0]
+
+
+def test_bad_event_id():
+    with pytest.raises(FixtureError, match="EventID"):
+        flatten_xml_event("<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><EventID>x</EventID></System></Event>")
+
+
+def test_license_required(tmp_path):
+    out = tmp_path / "x.jsonl"
+    r = CliRunner().invoke(main, ["fixtures", "import", "--source", "attack-data-xml", str(SAMPLE),
+                                  "--out", str(out), "--origin", "s"])
+    assert r.exit_code == 2 and "license" in r.output.lower()
+
+
+def test_fetch_hash_mismatch(tmp_path, monkeypatch):  # AC-5
+    _serve(monkeypatch, b"x\n")
+    _pointer(tmp_path, "https://example.com/p.jsonl", "0" * 64)
     errs = fetch_pointers(tmp_path)
     assert len(errs) == 1 and "hash mismatch" in errs[0]
     r = CliRunner().invoke(main, ["fixtures", "fetch", "--root", str(tmp_path)])

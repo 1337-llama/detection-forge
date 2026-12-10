@@ -12,7 +12,7 @@
       "properties": {
         "name": {"type": "string", "minLength": 1, "maxLength": 200},
         "type": {"enum": ["true_positive", "true_negative"]},
-        "fixture": {"type": "string", "pattern": "^(fixtures|tests/benign)/[A-Za-z0-9_./-]+\\.(jsonl|yml)$"},
+        "fixture": {"type": "string", "pattern": "^(fixtures|tests/benign)(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)+\\.(jsonl|yml)$", "not": {"pattern": "(^|/)\\.\\.?(/|$)"}},
         "expect": {"type": "object", "additionalProperties": false, "minProperties": 1,
           "properties": {"min_hits": {"type": "integer", "minimum": 0},
                          "max_hits": {"type": "integer", "minimum": 0}}},

@@ -38,6 +38,8 @@ def sha256_file(p: Path) -> str:
 def flatten_xml_event(xml_text: str) -> dict:
     """One XML-rendered Windows event -> flat dict with native field names (AC-2).
 
+    Only System and EventData/Data are read; UserData elements are skipped.
+
     ElementTree does not resolve external entities, and DOCTYPEs are rejected.
     """
     if "<!DOCTYPE" in xml_text or "<!ENTITY" in xml_text:
@@ -53,8 +55,12 @@ def flatten_xml_event(xml_text: str) -> dict:
 
     prov = sys_.find(f"{NS}Provider")
     tc = sys_.find(f"{NS}TimeCreated")
+    try:
+        event_id = int(text("EventID"))
+    except (TypeError, ValueError) as e:
+        raise FixtureError(f"missing or non-integer EventID: {text('EventID')!r}") from e
     ev: dict = {
-        "EventID": int(text("EventID")),
+        "EventID": event_id,
         "Channel": text("Channel") or "",
         "Provider_Name": prov.get("Name", "") if prov is not None else "",
         "Computer": text("Computer") or "",
@@ -152,9 +158,21 @@ def pointer_cache_path(root: Path, pointer: Path) -> Path:
 
 def fetch_pointers(root: Path) -> list[str]:
     """Download every pointer into the cache and verify hashes. Returns error strings."""
+    import jsonschema
+
+    schema = json.loads((Path(__file__).parent / "schemas" / "pointer.schema.json").read_text())
+    validator = jsonschema.Draft202012Validator(schema)
     errors = []
     for p in sorted((root / POINTER_DIR).glob("*.yml")):
-        spec = yaml.safe_load(p.read_text(encoding="utf-8"))
+        try:
+            spec = yaml.safe_load(p.read_text(encoding="utf-8"))
+        except yaml.YAMLError as e:
+            errors.append(f"{p.name}: invalid YAML: {e}")
+            continue
+        bad = [e.message for e in validator.iter_errors(spec)]
+        if bad:
+            errors.append(f"{p.name}: invalid pointer: {'; '.join(bad)}")
+            continue
         dest = pointer_cache_path(root, p)
         if dest.is_file() and sha256_file(dest) == spec["sha256"]:
             continue
