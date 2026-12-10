@@ -4,7 +4,7 @@
 | Field | Value |
 |---|---|
 | Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
-| Version | 1.3 |
+| Version | 1.4 |
 | Last updated | 2026-12-09 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
@@ -14,6 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.4 | 2026-12-09 | §15: spec 004 owns the project field-mapping pipeline |
 | 1.3 | 2026-12-09 | §5.1: ATT&CK bundle read with the standard library (spec 001 build) |
 | 1.2 | 2026-12-09 | Approved by the maintainer; ADRs accepted |
 | 1.1 | 2026-12-09 | Review fixes: held-out fixture isolation, label-actor check, wider sabotage check, CI permissions, citations, decisions for maintainer confirmation |
@@ -450,7 +451,7 @@ All decisions below were approved by the maintainer with the design on 2026-12-0
 | 001 | Repo skeleton + rule conventions + `forge lint` | FR-001, FR-018 (stub), NFR-003 (CODEOWNERS) | M1 |
 | 002 | `forge convert` with ES\|QL, SPL, SQLite + pipelines | FR-002 | M1 |
 | 003 | CI workflow (lint/convert) + PR comment | FR-007, NFR-001, T-03 | M1 |
-| 004 | Test case format, fixture format, provenance + importers | FR-005, NFR-008, ADR-0001, ADR-0005 | M2 |
+| 004 | Test case format, fixture format, provenance + importers, project pipeline `pipelines/forge_windows.yml` | FR-005, NFR-008, ADR-0001, ADR-0005 | M2 |
 | 005 | Fast-tier evaluator | FR-003, NFR-001, ADR-0002 | M2 |
 | 006 | Seed rule set (15 rules), fixtures, benign baseline | G1, FR-005 | M2 |
 | 007 | Backend tier (Docker) + differential tests | FR-004, FR-019, NFR-006, NFR-007 | M3 |

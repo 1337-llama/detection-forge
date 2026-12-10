@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | In progress |
+| Status | Done except AC-14 (waits on the maintainer applying the ruleset) |
 | Traces to | FR-001, NFR-002, NFR-003 (CODEOWNERS part), threats T-03 (CODEOWNERS part), T-04 |
 | Milestone | M1 |
 | Depends on | DESIGN.md v1.1 approved |
