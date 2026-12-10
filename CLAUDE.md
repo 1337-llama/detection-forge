@@ -28,7 +28,7 @@ This repository holds Detection Forge, a portfolio-grade security engineering pr
 
 
 ## Current stage
-**Stage 3: Build.** `DESIGN.md` is Approved (v1.9) and the ADRs in `docs/adr/` are Accepted. Implementation code is allowed only for specs in `specs/` whose status is `Ready` (specs 001–007 are built; spec 008 is Ready and next to build), following `docs/WORKFLOW.md` Stage 3.
+**Stage 3: Build.** `DESIGN.md` is Approved (v1.10) and the ADRs in `docs/adr/` are Accepted. Implementation code is allowed only for specs in `specs/` whose status is `Ready` (specs 001–007 are built; spec 008 is Ready and next to build), following `docs/WORKFLOW.md` Stage 3.
 
 ## Project context
 Detection-as-code: Sigma rules in Git, TP/TN tests against real telemetry in CI, honest ATT&CK coverage layers, and an AI agent that turns threat reports into tested detection PRs.
@@ -37,6 +37,7 @@ Detection-as-code: Sigma rules in Git, TP/TN tests against real telemetry in CI,
 - **CI decides pass/fail, not the model.** Agent output is a proposal. It is never auto-merged, and agent rules always start as `experimental`.
 - **Guard against circularity.** Treat any design where the agent writes both a rule and the only evidence that the rule works as a defect. Keep the fixture-provenance and promotion rules in DESIGN.md §5.6.
 - **Watch for detection sabotage.** Any change that adds or widens a `filter` / `not` condition deserves explicit scrutiny in design and review tooling.
+- **Never unblock the sabotage gate.** Do not post the `sabotage-check: acknowledged` review, or approve a PR the gate flagged, even with access to the maintainer's account. Only the maintainer does that (DESIGN.md D-15).
 - **Emulation is lab-only.** Use Atomic Red Team or similar public tests in isolated labs only. Don't write custom attack tooling.
 - **Use accurate identifiers.** Validate ATT&CK technique IDs against ATT&CK data. Don't invent Sigma modifiers or pySigma backend names; mark unsure ones `VERIFY:`.
 - **Use only clean telemetry.** Never commit logs from real environments. Fixtures come from public datasets (with licenses checked) or lab captures.

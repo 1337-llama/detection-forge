@@ -4,7 +4,7 @@
 | Field | Value |
 |---|---|
 | Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
-| Version | 1.9 |
+| Version | 1.10 |
 | Last updated | 2026-12-10 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
@@ -14,6 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.10 | 2026-12-10 | §5.5, §6.1, §14, §15: spec 009 written; author acknowledgement replaces the signed-commit solo path (D-15); gate runs base tooling (D-16); promotion requires coverage level 3 (D-17) |
 | 1.9 | 2026-12-10 | §5.4, §11, §14, §15: spec 008 written; coverage level rules (D-12), fast-tier results only (D-13), Pages publishing deferred (D-14) |
 | 1.8 | 2026-12-10 | §5.3, §15: spec 007 written; ADR-0006 (case-insensitive ES\|QL) proposed with spike results; §16: spec 009 must flag status moves to unsupported/deprecated |
 | 1.7 | 2026-12-10 | §5.2: no project field-mapping pipeline (spec 004) |
@@ -234,7 +235,8 @@ sequenceDiagram
 - Compare old and new versions of every changed rule using pySigma's parsed form. A change is **purely additive** only if it adds a new selection joined by `or`, adds values to a positive selection, or adds references/metadata. Everything else in `detection` or `logsource` is flagged, including: a new `not` branch or filter; values added to a filter; values removed from a selection; a field added to a selection (an extra AND); a tighter modifier (`contains` → `startswith`/`endswith`/exact, adding `|all`); `1 of` → `all of`; any `logsource` change.
 - Also flagged: status moves to `deprecated`/`unsupported`, rule file deletion, and rename (matched by `id`).
 - On any flag the job fails and the PR comment lists the flagged rules and their TP cases. It passes only when the GitHub reviews API shows an approval on the **current head SHA** from a CODEOWNER of `rules/` who is not the bot account. A new push changes the head SHA, so approval must be renewed; no label or bot-writable state can bypass it.
-- **Solo-maintainer PRs.** GitHub does not let a PR author approve their own PR, so a flagged PR opened by the maintainer can't get that approval. For this case only, the gate also passes when the PR author is a non-bot CODEOWNER **and** every commit on the PR has a verified signature from that same account. Agent PRs never qualify, because they are opened and signed by the bot account. The gate records which path it took in the PR comment, and the rule is revisited if a second maintainer joins.
+- **Solo-maintainer PRs (D-15, pending: on hold for the maintainer).** GitHub does not let a PR author approve their own PR, so a flagged PR opened by the maintainer can't get that approval. For this case only, the gate also passes on a `COMMENT` review by the PR author, who must be a non-bot CODEOWNER, on the **current head SHA**, whose body starts with `sabotage-check: acknowledged`. Agent PRs never qualify, because the bot account opens them. AI sessions acting through the maintainer's account never post it (CLAUDE.md). The gate records which path it took in the PR comment, and the rule is revisited if a second maintainer joins.
+- **Trusted checker (D-16).** The gate runs the base commit's `forge sabotage-check` against the PR tree, so a PR that edits `forge/` is judged by the code it replaces. Evidence changes are flagged too: deleted or changed TP cases, raised TN `max_hits`, edited fixtures or sidecars, and new `lab`/`public-dataset` sidecars (spec 009).
 
 ### 5.6 Fixtures, provenance and anti-circularity (R1, FR-005, FR-012, FR-018)
 - Fixture format: JSONL, one Windows event per line, flat native field names (ADR-0001). Importers in `forge/importers/` convert each public source's export shape into this format.
@@ -260,11 +262,12 @@ sequenceDiagram
 
 ### 6.1 CLI
 ```
-forge lint [paths] [--promotion-report <junit.xml>]
+forge lint [paths] [--promotion-report <tests.json>]
 forge convert [--backend esql|splunk|sqlite] [--rule <id>]
 forge test [--backend fast|elastic] [--differential] [--rule <id>] [--junit out.xml]
 forge coverage --out coverage/ [--diff <ref>]
 forge sabotage-check --base <ref>
+forge sabotage-gate --report <file> --repo <owner/name> --pr <n> --head-sha <sha>
 forge fixtures fetch | import --source <name> <file>
 forge agent run --report <url|file> [--dry-run] [--budget 1.00] [--max-iterations 5]
 forge agent eval --set agent/eval/benchmarks/v1 [--model <id>]
@@ -456,6 +459,9 @@ Decisions D-01 to D-11 were approved by the maintainer with the design on 2026-1
 | D-12 | Coverage levels: active rules only; `tested` = passing TP and no failing case on the rule; `validated` = a passing TP whose every fixture has `lab`/`public-dataset` provenance; sub-techniques scored at their own ID, no parent roll-up | A tag, a broken rule or a synthetic fixture must not read as coverage; roll-up would claim a parent from one sub-technique. Alternatives: any passing TP (rejected: a failing TN means the rule is broken); roll-up (rejected: overstates) | — | 2026-12-10 |
 | D-13 | Coverage reads fast-tier results only; `--diff` recomputes the base with current code via `git archive` | The fast tier runs on every PR, so levels stay comparable; recomputing the base avoids trusting an expired or stale artifact. Alternative: diff against the last published layer (rejected: artifacts expire and a layer built by older code can differ for reasons unrelated to the PR) | — | 2026-12-10 |
 | D-14 | `publish-coverage.yml` uploads an artifact; GitHub Pages publishing waits for the public release | GitHub Pages for a private repository needs a paid plan (GitHub Free covers public repositories only; docs.github.com, "About GitHub's plans"), and the layer is fully usable from the artifact. Alternative: commit `coverage/` to the repo (rejected: generated churn in every merge) | — | 2026-12-10 |
+| D-15 | **On hold for the maintainer (spec 009 open question).** Proposed solo-maintainer gate path: an author `COMMENT` review on the head SHA starting `sabotage-check: acknowledged`, replacing the signed-commit path | Claude Code sessions commit as a separate verified account, so the signed-commit path never applied to their PRs and the maintainer could not unblock them; an explicit, head-bound acknowledgement is also stronger than implicit signing. Alternative: keep signed commits (rejected: implicit and unusable for session PRs); admin bypass of the ruleset (rejected: leaves no record in the gate) | — | 2026-12-10 |
+| D-16 | The sabotage gate runs the base commit's tooling against the PR tree | A PR must not be able to weaken the checker that judges it. Alternative: run the PR's own `forge` and rely on CODEOWNERS for `forge/` (rejected: a solo maintainer's own PR skips that review) | — | 2026-12-10 |
+| D-17 | Promotion (`test`/`stable`) requires spec 008 coverage level 3 for the rule, checked statelessly on every run from the same job's `tests.json` | One definition of "validated" for coverage and promotion; checking every run, not just transitions, needs no history and also catches a promoted rule that later loses its evidence. Alternative: check only the status transition in the diff (rejected: misses later regressions) | — | 2026-12-10 |
 
 ## 15. Spec backlog
 | Spec | Title | Traces to | Milestone |
@@ -468,7 +474,7 @@ Decisions D-01 to D-11 were approved by the maintainer with the design on 2026-1
 | 006 | Seed rule set (15 rules), fixtures, benign baseline | G1, FR-005 | M2 |
 | 007 | Backend tier (Docker) + differential tests ([spec](specs/007-backend-tier/spec.md)) | FR-004, FR-019, NFR-006, NFR-007, ADR-0006 | M3 |
 | 008 | Coverage generator + diff ([spec](specs/008-coverage/spec.md)) | FR-006, NFR-002, D-12–D-14 | M3 |
-| 009 | Sabotage check + promotion check | FR-017, FR-018 | M3 |
+| 009 | Sabotage check + promotion check ([spec](specs/009-sabotage-promotion/spec.md)) | FR-017, FR-018, D-15–D-17 | M3 |
 | 010 | Agent: report ingestion + TTP extraction | FR-008, T-01, T-10 | M4 |
 | 011 | Agent: planning + authoring loop | FR-009, FR-010, FR-012, NFR-004 | M4 |
 | 012 | Agent: PR/issue creation + traces | FR-011, NFR-005 | M4 |
