@@ -489,7 +489,7 @@ This is Claude's self-review against the checklist. The exit gate is the maintai
 | Spec backlog covers the MVP | Pass | §15 specs 001–013 cover every MVP FR |
 
 **Reviewer concerns carried into specs**
-- *Staff security engineer:* the benign baseline is small at first, so TN cases prove less than they seem → spec 006 records the baseline's size and sources; backtesting in M5 grows it. Sabotage check must handle renamed selections, tighter modifiers, added AND fields, `1 of` → `all of`, logsource changes and deletions → table tests in spec 009.
+- *Staff security engineer:* the benign baseline is small at first, so TN cases prove less than they seem → spec 006 records the baseline's size and sources; backtesting in M5 grows it. Sabotage check must handle renamed selections, tighter modifiers, added AND fields, `1 of` → `all of`, logsource changes and deletions, and status moves to `unsupported` or `deprecated` (which exempt a rule from the coverage gate since spec 006) → table tests in spec 009.
 - *SRE:* Elasticsearch in CI can be flaky → spec 007 adds health-check waits and separates infrastructure errors (exit code 3) from test failures.
 - *ML engineer:* 20 benchmark reports give wide confidence intervals → the eval report states sample size and intervals, and the set grows in v0.2.
 
