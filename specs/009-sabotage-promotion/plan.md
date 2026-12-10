@@ -27,11 +27,11 @@
 ## Test approach
 | Acceptance criterion | Test type | Location |
 |---|---|---|
-| AC-1, AC-2, AC-5 | Table tests of rule pairs, each with a fast-tier check of a TP event lost or a stated reason | `test_sabotage.py` |
-| AC-3 | Temporary git repo: delete a TP case, raise `max_hits`, edit a fixture, add a `public-dataset` sidecar | `test_sabotage.py` |
+| AC-1, AC-2, AC-5 | Table tests of rule pairs, each with a fast-tier check of a TP event lost or a stated reason; includes a new selection matched by both `1 of sel_*` and `not 1 of sel_*` | `test_sabotage.py` |
+| AC-3 | Temporary git repo: delete a TP case, delete a TN case, swap a TN fixture, raise `max_hits`, edit a fixture, edit `tests/benign/TRIAGE.md`, add a `public-dataset` sidecar, edit `pipelines/forge.yml` and `uv.lock` (SB030) | `test_sabotage.py` |
 | AC-4 | Schema validation, exit codes, byte-identical reruns | `test_sabotage.py` |
 | AC-6 | Workflow test: triggers, permissions, two checkouts, base tooling path | `test_workflows.py` |
-| AC-7, AC-9 | Recorded reviews API responses | `test_gate.py` |
+| AC-7, AC-9 | Recorded reviews API responses, two pages, dismissed and superseded reviews | `test_gate.py` |
 | AC-8 | Summary and render tests | `test_report.py` |
 | AC-10–AC-12 | Table tests on a temporary tree | `test_promotion.py` |
 
