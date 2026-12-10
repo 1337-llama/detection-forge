@@ -1,0 +1,1 @@
+Channel="Microsoft-Windows-Sysmon/Operational" EventID=1 Image="*\\reg.exe" (CommandLine IN ("* save *", "* export *")) (CommandLine IN ("*hklm\\sam*", "*hkey_local_machine\\sam*"))

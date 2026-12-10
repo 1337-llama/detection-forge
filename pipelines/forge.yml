@@ -1,0 +1,14 @@
+# Conversion targets for `forge convert` (spec 002, DESIGN.md §5.2).
+# Backend and pipeline names are pySigma plugin identifiers.
+# `sysmon` then `windows-logsources` gives exactly one Channel and one EventID
+# condition per query; either pipeline alone drops one (spec 002 AC-5).
+targets:
+  esql:
+    backend: esql
+    pipelines: [sysmon, windows-logsources]
+  splunk:
+    backend: splunk
+    pipelines: [sysmon, windows-logsources]
+  sqlite:
+    backend: sqlite
+    pipelines: [sysmon, windows-logsources]
