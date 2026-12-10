@@ -16,7 +16,10 @@ MAX_FIXTURE_BYTES = 1_000_000
 MAX_INPUT_LINE = 1_000_000
 POINTER_DIR = Path("fixtures/pointers")
 FETCH_CACHE = Path(".cache/fixtures")
-NS = "{http://schemas.microsoft.com/win/2004/08/events/event}"
+# Windows event XML namespaces seen in public captures (the 2006 one appears in
+# some forwarded exports). Anything else is rejected rather than guessed.
+EVENT_NAMESPACES = ("http://schemas.microsoft.com/win/2004/08/events/event",
+                    "http://schemas.microsoft.com/win/2006/08/events/event")
 
 
 class FixtureError(Exception):
@@ -45,6 +48,10 @@ def flatten_xml_event(xml_text: str) -> dict:
     if "<!DOCTYPE" in xml_text or "<!ENTITY" in xml_text:
         raise FixtureError("DOCTYPE/ENTITY not allowed in event XML")
     root = ET.fromstring(xml_text)
+    ns_uri = root.tag[1:].split("}", 1)[0] if root.tag.startswith("{") else ""
+    if ns_uri not in EVENT_NAMESPACES:
+        raise FixtureError(f"unexpected event namespace: {ns_uri or '(none)'}")
+    NS = "{" + ns_uri + "}"
     sys_ = root.find(f"{NS}System")
     if sys_ is None:
         raise FixtureError("event has no System element")

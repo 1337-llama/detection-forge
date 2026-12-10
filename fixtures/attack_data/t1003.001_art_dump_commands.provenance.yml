@@ -1,0 +1,10 @@
+source: public-dataset
+origin: splunk/attack_data T1003.001/atomic_red_team/windows-sysmon.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: 4ace39706b59d7fe05eb21b17b9fe384fad238d87db25485b4428141a8342c0c
+trimmed_from: a1905850598f1e943708c3329190e29c6cb046389c1575cb2afd6369b5f269f1
+filters:
+- EventID=1
+- CommandLine~lsass
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1003.001/atomic_red_team

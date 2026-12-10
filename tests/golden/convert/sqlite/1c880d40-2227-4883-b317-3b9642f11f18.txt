@@ -1,0 +1,1 @@
+SELECT * FROM logs WHERE Channel='Microsoft-Windows-Sysmon/Operational' AND (EventID=1 AND (CommandLine LIKE '%ntdsutil%' ESCAPE '\' AND CommandLine LIKE '%ifm%' ESCAPE '\' AND CommandLine LIKE '%create%' ESCAPE '\'))

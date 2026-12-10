@@ -1,0 +1,9 @@
+source: public-dataset
+origin: splunk/attack_data T1558.004/powershell/windows-security-xml.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: 0e8063d572652565bd83343ccb3c00207e172bb0df6963e5691d8fbbedf9f8a4
+trimmed_from: 8b0e5da47d971941d356c0691af64e11e7f0981e3ae8e7e460b2a4c6801654d4
+filters:
+- Channel=Security
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1558.004/powershell

@@ -1,0 +1,1 @@
+SELECT * FROM logs WHERE Channel='Security' AND ((EventID=4663 AND (ObjectName LIKE '%\\FileZilla\\recentservers.xml' ESCAPE '\' OR ObjectName LIKE '%\\FileZilla\\sitemanager.xml' ESCAPE '\')) AND (NOT COALESCE((ProcessName LIKE '%\\filezilla.exe' ESCAPE '\'), 0)))

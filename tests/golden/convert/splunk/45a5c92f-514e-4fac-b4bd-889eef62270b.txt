@@ -1,0 +1,1 @@
+Channel="Microsoft-Windows-Sysmon/Operational" EventID=1 CommandLine="*HarddiskVolumeShadowCopy*" CommandLine="*\\ntds.dit*"

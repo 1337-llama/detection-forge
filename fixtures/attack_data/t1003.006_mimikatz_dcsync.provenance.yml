@@ -1,0 +1,9 @@
+source: public-dataset
+origin: splunk/attack_data T1003.006/mimikatz/xml-windows-security.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: dcd526befb4e1e96ffc501d0aef0c2d89c8acbdee8f5f9e5459c2664db27dabe
+trimmed_from: a6aae604a62bc25f84851071a28b5acf63bb23a7246749f38d69bf0b180ed2b2
+filters:
+- Channel=Security
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1003.006/mimikatz

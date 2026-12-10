@@ -1,0 +1,1 @@
+SELECT * FROM logs WHERE Channel='Microsoft-Windows-Sysmon/Operational' AND (EventID=1 AND (Image LIKE '%\\reg.exe' ESCAPE '\' AND (CommandLine LIKE '% add %' ESCAPE '\' AND CommandLine LIKE '%\\Winlogon%' ESCAPE '\' AND CommandLine LIKE '%DefaultPassword%' ESCAPE '\')))

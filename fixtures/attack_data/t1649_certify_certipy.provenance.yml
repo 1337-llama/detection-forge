@@ -1,0 +1,9 @@
+source: public-dataset
+origin: splunk/attack_data T1649/certify_abuse/certify_esc1_abuse_sysmon.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: efb077d94185955605e67e1f7e0a854480a1840e6c342dd518f2c2dceffa3868
+trimmed_from: c7d23da3879695197d68564bc63a11b5b68d8c2570f41445d0b67a6ab29f90a3
+filters:
+- EventID=1
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1649/certify_abuse

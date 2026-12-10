@@ -1,0 +1,9 @@
+source: public-dataset
+origin: splunk/attack_data T1558.003/kerberoasting_spn_request_with_rc4_encryption/windows-xml.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: 00aab31c12407c96f19dc824becf9c748d5c240df94112d540c1fe0bf5a977ed
+trimmed_from: fd4d9e35bd90964710a2f67bd90476ac69301310256bb319b16662aa04821d79
+filters:
+- Channel=Security
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1558.003/kerberoasting_spn_request_with_rc4_encryption

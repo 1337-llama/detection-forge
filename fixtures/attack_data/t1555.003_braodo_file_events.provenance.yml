@@ -1,0 +1,9 @@
+source: public-dataset
+origin: splunk/attack_data T1555.003/browser_credential_info_temp/braodo_browser_info.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: 3fa8b11b0cb8f9d77c06fce5f4b3350b2f102025130aaa38ad669c5be71b27f4
+trimmed_from: 905f93901e3a0df59a6c2490d7185c13c9e169ca69ccd815f68aaf0eef990468
+filters:
+- EventID=11
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1555.003/browser_credential_info_temp

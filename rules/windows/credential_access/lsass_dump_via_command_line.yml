@@ -1,0 +1,37 @@
+title: LSASS Dumped Via Command-Line Dump Utilities
+id: c2b49b14-3207-450a-ac81-70ea6834f3b1
+status: experimental
+description: Detects command lines that dump LSASS memory with comsvcs.dll MiniDump, a full-memory dump flag aimed at lsass, or createdump.exe full dumps.
+references:
+    - https://attack.mitre.org/techniques/T1003/001/
+    - https://lolbas-project.github.io/lolbas/Libraries/comsvcs/
+    - https://lolbas-project.github.io/lolbas/OtherMSBinaries/Createdump/
+author: detection-forge
+date: 2026-12-10
+tags:
+    - attack.credential-access
+    - attack.t1003.001
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_comsvcs:
+        CommandLine|contains|all:
+            - 'comsvcs'
+            - 'minidump'
+    selection_full_dump_flag:
+        CommandLine|contains:
+            - ' -ma '
+            - ' /ma '
+    selection_lsass:
+        CommandLine|contains: 'lsass'
+    selection_createdump_img:
+        Image|endswith: '\createdump.exe'
+    selection_createdump_full:
+        CommandLine|contains:
+            - ' -u '
+            - ' --full '
+    condition: selection_comsvcs or (selection_full_dump_flag and selection_lsass) or (selection_createdump_img and selection_createdump_full)
+falsepositives:
+    - Administrators or support tools capturing LSASS dumps for troubleshooting
+level: high

@@ -1,0 +1,42 @@
+rule: 8f422ab4-7760-4176-982a-e2581bca54da
+cases:
+- name: tp-certify-certipy
+  type: true_positive
+  fixture: fixtures/attack_data/t1649_certify_certipy.jsonl
+  expect:
+    min_hits: 1
+- name: tn-security_t1078_special_logon
+  type: true_negative
+  fixture: tests/benign/security_t1078_special_logon.jsonl
+  expect:
+    max_hits: 0
+- name: tn-security_t1087002_ad_enum_4662
+  type: true_negative
+  fixture: tests/benign/security_t1087002_ad_enum_4662.jsonl
+  expect:
+    max_hits: 0
+- name: tn-security_t1098_account_manipulation
+  type: true_negative
+  fixture: tests/benign/security_t1098_account_manipulation.jsonl
+  expect:
+    max_hits: 0
+- name: tn-security_t1135_computer_service_tickets
+  type: true_negative
+  fixture: tests/benign/security_t1135_computer_service_tickets.jsonl
+  expect:
+    max_hits: 0
+- name: tn-security_t1589002_kerberos_user_enum
+  type: true_negative
+  fixture: tests/benign/security_t1589002_kerberos_user_enum.jsonl
+  expect:
+    max_hits: 0
+- name: tn-sysmon_process_access_t1018
+  type: true_negative
+  fixture: tests/benign/sysmon_process_access_t1018.jsonl
+  expect:
+    max_hits: 0
+- name: tn-sysmon_process_creation_t1018
+  type: true_negative
+  fixture: tests/benign/sysmon_process_creation_t1018.jsonl
+  expect:
+    max_hits: 0

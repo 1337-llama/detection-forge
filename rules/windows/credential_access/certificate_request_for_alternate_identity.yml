@@ -1,0 +1,29 @@
+title: Certificate Requested For Another Identity With Certify Or Certipy
+id: 8f422ab4-7760-4176-982a-e2581bca54da
+status: experimental
+description: Detects Certify or Certipy requesting a certificate with an alternate subject (altuser / upn), the request step of ESC1-style certificate abuse.
+references:
+    - https://attack.mitre.org/techniques/T1649/
+    - https://github.com/GhostPack/Certify
+    - https://github.com/ly4k/Certipy
+author: detection-forge
+date: 2026-12-10
+tags:
+    - attack.credential-access
+    - attack.t1649
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_certify:
+        CommandLine|contains|all:
+            - ' request '
+            - '/altuser:'
+    selection_certipy:
+        CommandLine|contains|all:
+            - ' req '
+            - ' -upn '
+    condition: 1 of selection_*
+falsepositives:
+    - Authorized penetration tests
+level: high

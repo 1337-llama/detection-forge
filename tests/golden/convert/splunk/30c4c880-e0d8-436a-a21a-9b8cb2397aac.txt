@@ -1,0 +1,1 @@
+Channel="Microsoft-Windows-Sysmon/Operational" EventID=1 (Image="*\\Rubeus.exe" OR OriginalFileName="Rubeus.exe" OR CommandLine IN ("* kerberoast*", "* asreproast*", "*Invoke-Kerberoast*"))

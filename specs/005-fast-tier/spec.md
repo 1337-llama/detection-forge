@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | In progress |
+| Status | Done |
 | Traces to | FR-003, FR-005 (gate), NFR-001, NFR-002, ADR-0002, DESIGN.md §5.3 (case sensitivity) |
 | Milestone | M2 |
 | Depends on | Specs 002, 004 |

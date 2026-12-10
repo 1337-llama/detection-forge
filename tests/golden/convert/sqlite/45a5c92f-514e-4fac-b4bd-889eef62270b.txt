@@ -1,0 +1,1 @@
+SELECT * FROM logs WHERE Channel='Microsoft-Windows-Sysmon/Operational' AND (EventID=1 AND (CommandLine LIKE '%HarddiskVolumeShadowCopy%' ESCAPE '\' AND CommandLine LIKE '%\\ntds.dit%' ESCAPE '\'))

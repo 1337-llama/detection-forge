@@ -48,7 +48,7 @@ def test_comment_job_never_runs_pr_code():  # AC-4
 def test_ci_runs_fast_tier_and_gates_on_it():  # spec 005 AC-7
     steps = load("ci.yml")["jobs"]["checks"]["steps"]
     test = next(s for s in steps if s.get("id") == "test")
-    assert "forge test --junit build/junit.xml --json-out build/tests.json" in test["run"]
+    assert "forge test --require-coverage --junit build/junit.xml --json-out build/tests.json" in test["run"]
     gate = steps[-1]
     assert "steps.test.outcome" in gate["if"]
 

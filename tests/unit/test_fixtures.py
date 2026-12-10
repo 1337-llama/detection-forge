@@ -156,3 +156,11 @@ def test_non_xml_lines_skipped_and_recorded(tmp_path):  # spec 006: mixed-format
     assert len(out.read_text().splitlines()) == len(lines)
     side = yaml.safe_load(out.with_name("x.provenance.yml").read_text())
     assert side["filters"] == ["xml-only (skipped 2 non-XML lines)"]
+
+
+def test_2006_namespace_accepted_unknown_rejected():  # spec 006: T1558.004 capture uses the 2006 namespace
+    line = [ln for ln in SAMPLE.read_text().splitlines() if ln.strip()][0]
+    alt = line.replace("win/2004/08/events/event", "win/2006/08/events/event")
+    assert flatten_xml_event(alt)["EventID"] == flatten_xml_event(line)["EventID"]
+    with pytest.raises(FixtureError):
+        flatten_xml_event(line.replace("win/2004/08/events/event", "example.com/other"))

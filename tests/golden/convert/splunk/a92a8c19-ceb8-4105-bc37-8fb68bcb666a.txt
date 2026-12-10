@@ -1,1 +1,0 @@
-Channel="Microsoft-Windows-Sysmon/Operational" EventID=1 Image="*\\reg.exe" CommandLine="* query *" CommandLine="*password*" (CommandLine IN ("*/f *", "*-f *")) (CommandLine IN ("*/s*", "*-s*"))

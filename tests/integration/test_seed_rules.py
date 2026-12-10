@@ -14,7 +14,7 @@ EXPECTED = {"attack.t1003.001", "attack.t1003.002", "attack.t1003.006",
 
 def test_seed_rules_cover_techniques_and_are_experimental():  # AC-12
     rules = [load_yaml(p.read_text()) for p in sorted(SEED_DIR.glob("*.yml"))]
-    assert len(rules) == 5
+    assert len(rules) == 15  # grown from 5 (spec 001) by spec 006
     assert all(r["status"] == "experimental" for r in rules)
     tags = {t for r in rules for t in r["tags"]}
     assert EXPECTED <= tags

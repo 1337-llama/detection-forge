@@ -1,0 +1,1 @@
+from * metadata _id, _index, _version | where Channel=="Microsoft-Windows-Sysmon/Operational" and EventID==1 and CommandLine like "*HarddiskVolumeShadowCopy*" and CommandLine like "*\\\\ntds.dit*"

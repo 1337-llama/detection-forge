@@ -1,0 +1,9 @@
+source: public-dataset
+origin: splunk/attack_data T1552.001/file_xml_config/filezilla_obj.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: 55b96fe1175e4f86b6cb38d60f89d01176a228d3bc64e40f4329673af67243ee
+trimmed_from: 0d7f7f2d1093a6981441bbf3a30ae036549b060f64a150986cdc3da4ea39316c
+filters:
+- Channel=Security
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1552.001/file_xml_config
