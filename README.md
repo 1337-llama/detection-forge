@@ -32,7 +32,7 @@ uv run pytest -q
 ```
 
 ## Seed rules (spec 006)
-Fifteen Windows credential access rules covering 12 of the 13 seed techniques. All are `experimental`. Each one has at least one true-positive case on a public [splunk/attack_data](https://github.com/splunk/attack_data) capture (Apache-2.0, `fixtures/attack_data/`) and true-negative cases on all seven [benign baseline](tests/benign/README.md) files.
+Fifteen tested Windows credential access rules covering 12 of the 13 seed techniques, all `experimental`, plus one `unsupported` rule kept without a test (see below). Each one has at least one true-positive case on a public [splunk/attack_data](https://github.com/splunk/attack_data) capture (Apache-2.0, `fixtures/attack_data/`) and true-negative cases on all seven [benign baseline](tests/benign/README.md) files.
 
 "Written against" names the capture inspected while writing the rule. "Documentation" means the rule was written from public technique documentation before any capture was imported (the five spec 001 rules). Where a technique has only one usable capture, the TP shares it with authoring; this is marked *same capture*.
 
@@ -58,7 +58,7 @@ Dropped or retired:
 | Item | Reason |
 |---|---|
 | T1555.004 Windows Credential Manager | The only public capture (`T1555.004/vaultcli_creds`) is two Sysmon image-load (EventID 7) events, a log source outside the MVP scope (DESIGN.md §1.2). |
-| Rule "Registry Password Search Via Reg.exe" (T1552.002, spec 001) | No public capture of `reg query ... /f password /s` was found, so it couldn't get a public-dataset TP (AC-2). T1552.002 is now covered by the Winlogon DefaultPassword rule. |
+| Rule "Registry Searched for Passwords With Reg.exe" (T1552.002, spec 001) | Kept, with `status: unsupported`. No public capture of `reg query ... /f password /s` was found, so it can't get a public-dataset TP (AC-2). It counts as tagged, not tested, and `--require-coverage` exempts it. T1552.002 is tested through the Winlogon DefaultPassword rule. |
 
 Known limits: 7 of the 15 rules have a TP only on the capture they were written against, because attack_data has only one usable capture for those techniques. Two rules have vacuous TN cases (see [TRIAGE.md](tests/benign/TRIAGE.md)). Spec 016 mutation tests are the planned check against overfitting.
 

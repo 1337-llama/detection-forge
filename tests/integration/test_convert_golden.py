@@ -16,6 +16,6 @@ def test_seed_rules_match_golden(tmp_path):  # AC-8
     assert r.exit_code == 0, r.output
     golden = sorted(p.relative_to(GOLDEN) for p in GOLDEN.rglob("*.txt"))
     produced = sorted(p.relative_to(out / "build/queries") for p in (out / "build/queries").rglob("*.txt"))
-    assert golden == produced and len(golden) == 45  # 15 rules x 3 targets
+    assert golden == produced and len(golden) == 48  # 16 rules x 3 targets
     for rel in golden:
         assert (out / "build/queries" / rel).read_text() == (GOLDEN / rel).read_text(), rel

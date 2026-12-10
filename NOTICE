@@ -5,6 +5,8 @@ Test fixtures under fixtures/ and tests/benign/ contain excerpts of public datas
 
 - splunk/attack_data (https://github.com/splunk/attack_data), Apache License 2.0.
   Each excerpt's exact source file, filters and hashes are in its .provenance.yml sidecar.
+  Host names, user names, domains and IP addresses inside these excerpts belong to the
+  dataset authors' Attack Range lab infrastructure and are kept exactly as published.
 
 Datasets with unclear redistribution terms are not committed. They are referenced as
 fetch-on-demand pointers in fixtures/pointers/ (ADR-0005):
