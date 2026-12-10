@@ -4,7 +4,7 @@
 | Field | Value |
 |---|---|
 | Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
-| Version | 1.7 |
+| Version | 1.8 |
 | Last updated | 2026-12-09 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
@@ -14,6 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.8 | 2026-12-10 | §5.3, §15: spec 007 written; ADR-0006 (case-insensitive ES\|QL) proposed |
 | 1.7 | 2026-12-10 | §5.2: no project field-mapping pipeline (spec 004) |
 | 1.6 | 2026-12-10 | §15: specs 004–006 written |
 | 1.5 | 2026-12-09 | §5.3: case-insensitive matching requirement for specs 005/007 (PR #6 review) |
@@ -218,7 +219,7 @@ sequenceDiagram
 
 **Backend tier (ADR-0003).** Elasticsearch single node in Docker Compose. Per run: create an index per fixture from the project index template (`pipelines/es_index_template.json`), bulk-load events, refresh, run each converted ES\|QL query through the `_query` API, compare counts, delete the indices.
 
-**Case sensitivity.** Sigma matching is case-insensitive, but the ES\|QL and SQLite queries from spec 002 compare strings case-sensitively, unlike SPL. For example, a lowercase `system32` in real Sysmon data would slip past the exact-path LSASS filter, and `GrantedAccess` may be uppercase. Specs 005 and 007 must make both tiers match case-insensitively, through backend options, query post-processing, lowercased columns, or an index normalizer. A differential test with mixed-case fixtures proves it.
+**Case sensitivity.** Sigma matching is case-insensitive, but the ES\|QL and SQLite queries from spec 002 compare strings case-sensitively, unlike SPL. For example, a lowercase `system32` in real Sysmon data would slip past the exact-path LSASS filter, and `GrantedAccess` may be uppercase. Specs 005 and 007 must make both tiers match case-insensitively. The fast tier uses `COLLATE NOCASE` columns (spec 005); the backend tier's mechanism is decided in [ADR-0006](docs/adr/0006-case-insensitive-esql.md) (Proposed). A differential test with mixed-case fixtures proves it.
 
 **Differential test (FR-019).** Every case runs in both tiers on backend runs. A disagreement fails the run and names the rule, case, and both counts. This catches field-mapping and case-sensitivity mistakes that a single engine hides.
 
@@ -431,6 +432,7 @@ If extraction or authoring fails, the agent opens an issue with the validated ex
 | Execution backend | Elasticsearch (ES\|QL) | OpenSearch; Splunk free | [ADR-0003](docs/adr/0003-execution-backend.md) |
 | Agent framework | Fixed pipeline on plain SDK | Free-form agent loop; LangGraph-style framework | [ADR-0004](docs/adr/0004-agent-framework.md) |
 | Fixture storage | Git excerpts + pointers | Git LFS; all pointers | [ADR-0005](docs/adr/0005-fixture-storage.md) |
+| Case-insensitive ES\|QL (Proposed) | Lowercase-normalized `keyword` + `cased` sub-field, backend subclass | `TO_LOWER` rewrite; query post-processing; lowercased fixtures | [ADR-0006](docs/adr/0006-case-insensitive-esql.md) |
 
 ## 14. Decision log
 
@@ -459,7 +461,7 @@ All decisions below were approved by the maintainer with the design on 2026-12-0
 | 004 | Test case format, fixture format, provenance + importers (and the decision on a project pipeline) | FR-005, NFR-008, ADR-0001, ADR-0005 | M2 |
 | 005 | Fast-tier evaluator | FR-003, NFR-001, ADR-0002 | M2 |
 | 006 | Seed rule set (15 rules), fixtures, benign baseline | G1, FR-005 | M2 |
-| 007 | Backend tier (Docker) + differential tests | FR-004, FR-019, NFR-006, NFR-007 | M3 |
+| 007 | Backend tier (Docker) + differential tests ([spec](specs/007-backend-tier/spec.md), Draft) | FR-004, FR-019, NFR-006, NFR-007, ADR-0006 | M3 |
 | 008 | Coverage generator + diff | FR-006, NFR-002 | M3 |
 | 009 | Sabotage check + promotion check | FR-017, FR-018 | M3 |
 | 010 | Agent: report ingestion + TTP extraction | FR-008, T-01, T-10 | M4 |
