@@ -56,7 +56,7 @@ def esql(field, value):
     ("Image|startswith", "'c:\\WINDOWS'", 1),
     ("CommandLine|contains", "'sekurlsa::logonPASSWORDS'", 1),
     ("CommandLine|contains", "'tail-MARKER'", 1),          # value longer than 256 chars
-    ("Image", "'C:\\WINDOWS\\*\\lsass.EXE'", 1),         # inner wildcard -> like
+    ("Image", "'C:\\WIN*\\lsass.EXE'", 1),                 # inner wildcard -> like
     ("GrantedAccess", "'0x1410'", 1),
     ("Image|cased|endswith", "'\\LSASS.EXE'", 1),
     ("Image|cased|endswith", "'\\lsass.exe'", 0),
@@ -66,6 +66,8 @@ def esql(field, value):
 ])
 def test_operator_semantics(client, field, value, hits):  # AC-2
     q = esql(field, value)
+    if "WIN*" in value:
+        assert " like " in q, q  # an unescaped inner * must become a LIKE pattern
     assert "EventID==10" in q  # numeric EventID mapped long (ADR-0006)
     assert client.count_hits(q, [EVENT]) == hits, q
 
