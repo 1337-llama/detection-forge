@@ -16,13 +16,14 @@ def call(method, path, body=None, ctype="application/json"):
 
 tmpl = {"index_patterns": ["forge-*"], "template": {
     "settings": {"number_of_replicas": 0, "analysis": {"normalizer": {"lc": {"type": "custom", "filter": ["lowercase"]}}}},
-    "mappings": {"dynamic_templates": [{"strings": {"match_mapping_type": "string", "mapping": {
+    "mappings": {"properties": {"EventNum": {"type": "long"}}, "dynamic_templates": [{"strings": {"match_mapping_type": "string", "mapping": {
         "type": "keyword", "normalizer": "lc", "ignore_above": 32766,
         "fields": {"cased": {"type": "keyword", "ignore_above": 32766}}}}}]}}}
 print("template", call("PUT", "/_index_template/forge", tmpl))
 print("index", call("PUT", "/forge-spike"))
 doc = {"Image": "C:\\Windows\\System32\\LSASS.EXE", "GrantedAccess": "0X1410", "EventID": "10",
-       "CommandLine": "Tool.exe SEKURLSA::LogonPasswords"}
+       "CommandLine": "Tool.exe SEKURLSA::LogonPasswords", "EventNum": 10, "Uni": "STRAßE.EXE",
+       "LongCmd": "A" * 300 + " tail-marker"}
 print("doc", call("POST", "/forge-spike/_doc?refresh=true", doc))
 print("other", call("PUT", "/other-index/_doc/1?refresh=true", {"Image": "x"}))
 
@@ -39,6 +40,12 @@ checks = {
     "rlike_cased_ci_flag": 'Image.cased rlike "(?i).*lsass\\\\.exe"',
     "eq_cased_exact": 'Image.cased == "C:\\\\Windows\\\\System32\\\\LSASS.EXE"',
     "eq_eventid_text": 'EventID == "10"',
+    "eq_eventid_int_on_keyword": 'EventID == 10',
+    "long_eventid_int": 'EventNum == 10',
+    "long_eventid_text": 'EventNum == "10"',
+    "unicode_lower": 'Uni == "straße.exe"',
+    "unicode_upper_literal_eq": 'Uni == "STRASSE.EXE"',
+    "long_cmdline_eq": 'LongCmd like "*tail-marker*"',
 }
 for name, cond in checks.items():
     q = f"from forge-* | where {cond}"
