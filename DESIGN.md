@@ -4,7 +4,7 @@
 | Field | Value |
 |---|---|
 | Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
-| Version | 1.8 |
+| Version | 1.9 |
 | Last updated | 2026-12-10 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
@@ -14,6 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.9 | 2026-12-10 | §5.4, §11, §14, §15: spec 008 written; coverage level rules (D-12), fast-tier results only (D-13), Pages publishing deferred (D-14) |
 | 1.8 | 2026-12-10 | §5.3, §15: spec 007 written; ADR-0006 (case-insensitive ES\|QL) proposed with spike results; §16: spec 009 must flag status moves to unsupported/deprecated |
 | 1.7 | 2026-12-10 | §5.2: no project field-mapping pipeline (spec 004) |
 | 1.6 | 2026-12-10 | §15: specs 004–006 written |
@@ -227,6 +228,7 @@ sequenceDiagram
 - Parse `attack.t*` tags into a technique set. For each technique compute: `tagged` (any rule), `tested` (a rule with a passing TP), `validated` (a passing TP on a non-synthetic fixture).
 - Emit a Navigator **v4.5** layer for domain `enterprise-attack`, ATT&CK version 20, with scores 1/2/3 and a three-color gradient, plus `coverage/summary.md` and a diff against the base ref (techniques that gained or lost a level).
 - Output is deterministic: sorted techniques, no timestamps in the layer body (NFR-002).
+- Level rules (D-12, spec 008): only rules not `unsupported`/`deprecated` count; `tested` also needs no failing case on the rule; `validated` needs every fixture of a passing TP case to be `lab` or `public-dataset` (pointers stop at `tested`). Sub-techniques are scored at their own ID with no roll-up to the parent. Levels come from fast-tier results only (D-13).
 
 ### 5.5 Sabotage check (FR-017)
 - Compare old and new versions of every changed rule using pySigma's parsed form. A change is **purely additive** only if it adds a new selection joined by `or`, adds values to a positive selection, or adds references/metadata. Everything else in `detection` or `logsource` is flagged, including: a new `not` branch or filter; values added to a filter; values removed from a selection; a field added to a selection (an extra AND); a tighter modifier (`contains` → `startswith`/`endswith`/exact, adding `|all`); `1 of` → `all of`; any `logsource` change.
@@ -399,7 +401,7 @@ If extraction or authoring fails, the agent opens an issue with the validated ex
 
 ## 11. Deployment and packaging
 - `forge` is a Python ≥ 3.11 package managed with `uv`; dependencies pinned in `uv.lock`.
-- CI: GitHub Actions. `ci.yml` (every PR: lint, sabotage-check, convert, fast tests, coverage), `comment.yml` (posts the PR comment), `backend.yml` (nightly, `backend-test` label, `pipelines/` changes), `publish-coverage.yml` (on `main`: layer + summary to GitHub Pages).
+- CI: GitHub Actions. `ci.yml` (every PR: lint, sabotage-check, convert, fast tests, coverage), `comment.yml` (posts the PR comment), `backend.yml` (nightly, `backend-test` label, `pipelines/` changes), `publish-coverage.yml` (on `main`: layer + summary as an artifact; GitHub Pages deferred, D-14).
 - Backend tier: `docker-compose.yml` with one Elasticsearch node, security off, bound to localhost.
 - Agent: `forge agent run` inside `agent/Dockerfile` with a sparse worktree mounted (no `agent/eval/`) and network limited to the model API.
 - Workflow permissions:
@@ -410,7 +412,7 @@ If extraction or authoring fails, the agent opens an issue with the validated ex
 | `ci.yml` sabotage gate | `pull_request`, `pull_request_review` | `contents: read`, `pull-requests: read` | Reads reviews to check the head-SHA approval |
 | `comment.yml` | `workflow_run` on `ci.yml` | `pull-requests: write`, `actions: read` | Never checks out PR code. Treats the artifact as **untrusted** (fork PR code wrote it): parsed as JSON data only against a schema, size-capped (1 MB), no `eval` or shell interpolation, no file paths taken from it, PR number read from the `workflow_run` event rather than the artifact. Fork PRs get comments without `pull_request_target` |
 | `backend.yml` | schedule, label, `pipelines/` paths | `contents: read` | No secrets needed |
-| `publish-coverage.yml` | push to `main` | `contents: read`, `pages: write`, `id-token: write` | Trusted code only |
+| `publish-coverage.yml` | push to `main` | `contents: read` | Trusted code only; uploads an artifact. Adds `pages: write` and `id-token: write` only when Pages publishing is enabled (D-14) |
 - Release (v0.1): tagged GitHub release with the package wheel, the coverage layer, and the eval report. The reusable GitHub Action and Vagrant/Terraform lab are v0.2.
 
 ## 12. Milestones and roadmap
@@ -436,7 +438,7 @@ If extraction or authoring fails, the agent opens an issue with the validated ex
 
 ## 14. Decision log
 
-All decisions below were approved by the maintainer with the design on 2026-12-09.
+Decisions D-01 to D-11 were approved by the maintainer with the design on 2026-12-09. Later decisions are approved by merging the spec PR that adds them.
 
 | # | Decision | Rationale | ADR | Date |
 |---|---|---|---|---|
@@ -451,6 +453,9 @@ All decisions below were approved by the maintainer with the design on 2026-12-0
 | D-09 | Agent PRs need one CODEOWNER + checks; sabotage check blocks until a non-bot CODEOWNER approves the head SHA | Solo maintainer; highest-impact threat; labels are bot-writable | — | 2026-12-09 |
 | D-11 | Held-out eval fixtures isolated from the agent | Keeps the agent metric from being self-graded | — | 2026-12-09 |
 | D-10 | Differential testing between tiers | Catches mapping errors a single engine hides | — | 2026-12-09 |
+| D-12 | Coverage levels: active rules only; `tested` = passing TP and no failing case on the rule; `validated` = a passing TP whose every fixture has `lab`/`public-dataset` provenance; sub-techniques scored at their own ID, no parent roll-up | A tag, a broken rule or a synthetic fixture must not read as coverage; roll-up would claim a parent from one sub-technique. Alternatives: any passing TP (rejected: a failing TN means the rule is broken); roll-up (rejected: overstates) | — | 2026-12-10 |
+| D-13 | Coverage reads fast-tier results only; `--diff` recomputes the base with current code via `git archive` | The fast tier runs on every PR, so levels stay comparable; recomputing the base avoids trusting an expired or stale artifact. Alternative: diff against the last published layer (rejected: artifacts expire and a layer built by older code can differ for reasons unrelated to the PR) | — | 2026-12-10 |
+| D-14 | `publish-coverage.yml` uploads an artifact; GitHub Pages publishing waits for the public release | GitHub Pages for a private repository needs a paid plan (GitHub Free covers public repositories only; docs.github.com, "About GitHub's plans"), and the layer is fully usable from the artifact. Alternative: commit `coverage/` to the repo (rejected: generated churn in every merge) | — | 2026-12-10 |
 
 ## 15. Spec backlog
 | Spec | Title | Traces to | Milestone |
@@ -462,7 +467,7 @@ All decisions below were approved by the maintainer with the design on 2026-12-0
 | 005 | Fast-tier evaluator | FR-003, NFR-001, ADR-0002 | M2 |
 | 006 | Seed rule set (15 rules), fixtures, benign baseline | G1, FR-005 | M2 |
 | 007 | Backend tier (Docker) + differential tests ([spec](specs/007-backend-tier/spec.md)) | FR-004, FR-019, NFR-006, NFR-007, ADR-0006 | M3 |
-| 008 | Coverage generator + diff | FR-006, NFR-002 | M3 |
+| 008 | Coverage generator + diff ([spec](specs/008-coverage/spec.md)) | FR-006, NFR-002, D-12–D-14 | M3 |
 | 009 | Sabotage check + promotion check | FR-017, FR-018 | M3 |
 | 010 | Agent: report ingestion + TTP extraction | FR-008, T-01, T-10 | M4 |
 | 011 | Agent: planning + authoring loop | FR-009, FR-010, FR-012, NFR-004 | M4 |
@@ -489,7 +494,7 @@ This is Claude's self-review against the checklist. The exit gate is the maintai
 | Spec backlog covers the MVP | Pass | §15 specs 001–013 cover every MVP FR |
 
 **Reviewer concerns carried into specs**
-- *Staff security engineer:* the benign baseline is small at first, so TN cases prove less than they seem → spec 006 records the baseline's size and sources; backtesting in M5 grows it. Sabotage check must handle renamed selections, tighter modifiers, added AND fields, `1 of` → `all of`, logsource changes and deletions, and status moves to `unsupported` or `deprecated` (which exempt a rule from the coverage gate since spec 006) → table tests in spec 009.
+- *Staff security engineer:* the benign baseline is small at first, so TN cases prove less than they seem → spec 006 records the baseline's size and sources; backtesting in M5 grows it. Sabotage check must handle renamed selections, tighter modifiers, added AND fields, `1 of` → `all of`, logsource changes and deletions, and status moves to `unsupported` or `deprecated` (which exempt a rule from the coverage gate since spec 006) → table tests in spec 009. Coverage level 3 trusts the sidecar `source` (spec 008) → spec 009 also flags any added non-synthetic sidecar or changed `source` for CODEOWNER review.
 - *SRE:* Elasticsearch in CI can be flaky → spec 007 adds health-check waits and separates infrastructure errors (exit code 3) from test failures.
 - *ML engineer:* 20 benchmark reports give wide confidence intervals → the eval report states sample size and intervals, and the set grows in v0.2.
 
