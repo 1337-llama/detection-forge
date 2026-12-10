@@ -1,1 +1,1 @@
-from * metadata _id, _index, _version | where Channel=="Microsoft-Windows-Sysmon/Operational" and EventID==1 and CommandLine like "*ntdsutil*" and CommandLine like "*ifm*" and CommandLine like "*create*"
+from * metadata _id, _index, _version | where Channel=="microsoft-windows-sysmon/operational" and EventID==1 and CommandLine like "*ntdsutil*" and CommandLine like "*ifm*" and CommandLine like "*create*"

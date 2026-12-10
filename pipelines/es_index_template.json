@@ -1,0 +1,61 @@
+{
+  "index_patterns": [
+    "forge-fixture-*"
+  ],
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "analysis": {
+        "normalizer": {
+          "forge_lowercase": {
+            "type": "custom",
+            "filter": [
+              "lowercase"
+            ]
+          }
+        }
+      }
+    },
+    "mappings": {
+      "dynamic": true,
+      "properties": {
+        "EventID": {
+          "type": "long"
+        }
+      },
+      "dynamic_templates": [
+        {
+          "strings": {
+            "match_mapping_type": "string",
+            "mapping": {
+              "type": "keyword",
+              "normalizer": "forge_lowercase",
+              "ignore_above": 32766,
+              "fields": {
+                "cased": {
+                  "type": "keyword",
+                  "ignore_above": 32766
+                }
+              }
+            }
+          }
+        },
+        {
+          "numbers_as_strings": {
+            "match_mapping_type": "long",
+            "mapping": {
+              "type": "keyword",
+              "normalizer": "forge_lowercase",
+              "fields": {
+                "cased": {
+                  "type": "keyword"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

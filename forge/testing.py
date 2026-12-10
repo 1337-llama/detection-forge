@@ -1,4 +1,5 @@
-"""Fast-tier test runner on in-memory SQLite (spec 005, ADR-0002)."""
+"""Test runner: fast tier on in-memory SQLite (spec 005, ADR-0002), backend tier on
+Elasticsearch (spec 007, ADR-0003, ADR-0006), and the differential check (FR-019)."""
 
 from __future__ import annotations
 
@@ -29,6 +30,7 @@ class CaseResult:
     message: str
     known_fp: bool = False
     seconds: float = 0.0
+    tier: str = "sqlite"  # sqlite | elastic | differential
 
 
 def _strip_strings(sql: str) -> str:
@@ -88,31 +90,64 @@ def judge(c: Case, hits: int) -> tuple[str, str]:
     return "pass", f"{hits} hit(s)"
 
 
-def run_cases(root: Path, queries: dict[str, str], cases: list[Case]) -> list[CaseResult]:
+def run_cases(root: Path, queries: dict[str, str], cases: list[Case],
+              runner=None, tier: str = "sqlite") -> list[CaseResult]:
+    """Run every case with `runner(query, events) -> hits` (default: SQLite).
+
+    Errors from the backend itself (BackendUnavailable) propagate: they are
+    infrastructure failures, not case results.
+    """
+    from .backend_es import BackendUnavailable
+
+    runner = runner or run_query
     results = []
     for c in sorted(cases, key=lambda c: (c.rule_id, c.name)):
         known_fp = c.kind == "true_negative" and (c.max_hits or 0) > 0
         t0 = time.perf_counter()
         if c.rule_id not in queries:
             results.append(CaseResult(c.rule_id, c.name, c.kind, "error", None,
-                                      "no SQLite query for rule (conversion failed or rule missing)", known_fp))
+                                      f"no {tier} query for rule (conversion failed or rule missing)", known_fp,
+                                      tier=tier))
             continue
         try:
-            hits = run_query(queries[c.rule_id], _fixture_events(root, c))
+            hits = runner(queries[c.rule_id], _fixture_events(root, c))
             status, msg = judge(c, hits)
+        except BackendUnavailable:
+            raise
         except Exception as e:
             hits, status, msg = None, "error", f"{type(e).__name__}: {e}"
         results.append(CaseResult(c.rule_id, c.name, c.kind, status, hits, msg, known_fp,
-                                  round(time.perf_counter() - t0, 4)))
+                                  round(time.perf_counter() - t0, 4), tier))
     return results
 
 
-def sqlite_queries(root: Path, rule_id: str | None = None) -> dict[str, str]:
+def differential(fast: list[CaseResult], backend: list[CaseResult]) -> list[CaseResult]:
+    """FR-019: one result per case; any hit-count disagreement fails, even when
+    both tiers meet `expect`. There is deliberately no per-case opt-out."""
+    by_key = {(r.rule_id, r.case): r for r in backend}
+    out = []
+    for f in sorted(fast):
+        b = by_key.get((f.rule_id, f.case))
+        if b is None or f.hits is None or b.hits is None:
+            status, msg = "error", "case did not run in both tiers"
+        elif f.hits != b.hits:
+            status, msg = "fail", f"tiers disagree: sqlite {f.hits} hit(s), elastic {b.hits} hit(s)"
+        else:
+            status, msg = "pass", f"both tiers {f.hits} hit(s)"
+        out.append(CaseResult(f.rule_id, f.case, f.kind, status, f.hits, msg, f.known_fp, 0.0, "differential"))
+    return out
+
+
+def target_queries(root: Path, target: str, rule_id: str | None = None) -> dict[str, str]:
     from .convert import CONFIG_PATH, convert_all, load_config
 
     targets = load_config(root / CONFIG_PATH)
-    conv = convert_all([root / "rules"], targets, root, only_target="sqlite", only_rule=rule_id)
+    conv = convert_all([root / "rules"], targets, root, only_target=target, only_rule=rule_id)
     return {c.rule_id: c.query.strip() for c in conv if c.query}
+
+
+def sqlite_queries(root: Path, rule_id: str | None = None) -> dict[str, str]:
+    return target_queries(root, "sqlite", rule_id)
 
 
 def load(root: Path, rule_id: str | None):

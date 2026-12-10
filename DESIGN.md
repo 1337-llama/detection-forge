@@ -219,7 +219,7 @@ sequenceDiagram
 
 **Backend tier (ADR-0003).** Elasticsearch single node in Docker Compose. Per run: create an index per fixture from the project index template (`pipelines/es_index_template.json`), bulk-load events, refresh, run each converted ES\|QL query through the `_query` API, compare counts, delete the indices.
 
-**Case sensitivity.** Sigma matching is case-insensitive, but the ES\|QL and SQLite queries from spec 002 compare strings case-sensitively, unlike SPL. For example, a lowercase `system32` in real Sysmon data would slip past the exact-path LSASS filter, and `GrantedAccess` may be uppercase. Specs 005 and 007 must make both tiers match case-insensitively. The fast tier uses `COLLATE NOCASE` columns (spec 005); the backend tier's mechanism is decided in [ADR-0006](docs/adr/0006-case-insensitive-esql.md) (Proposed). A differential test with mixed-case fixtures proves it.
+**Case sensitivity.** Sigma matching is case-insensitive, but the ES\|QL and SQLite queries from spec 002 compare strings case-sensitively, unlike SPL. For example, a lowercase `system32` in real Sysmon data would slip past the exact-path LSASS filter, and `GrantedAccess` may be uppercase. Specs 005 and 007 must make both tiers match case-insensitively. The fast tier uses `COLLATE NOCASE` columns (spec 005); the backend tier's mechanism is decided in [ADR-0006](docs/adr/0006-case-insensitive-esql.md). A differential test with mixed-case fixtures proves it.
 
 **Differential test (FR-019).** Every case runs in both tiers on backend runs. A disagreement fails the run and names the rule, case, and both counts. This catches field-mapping and case-sensitivity mistakes that a single engine hides.
 
@@ -432,7 +432,7 @@ If extraction or authoring fails, the agent opens an issue with the validated ex
 | Execution backend | Elasticsearch (ES\|QL) | OpenSearch; Splunk free | [ADR-0003](docs/adr/0003-execution-backend.md) |
 | Agent framework | Fixed pipeline on plain SDK | Free-form agent loop; LangGraph-style framework | [ADR-0004](docs/adr/0004-agent-framework.md) |
 | Fixture storage | Git excerpts + pointers | Git LFS; all pointers | [ADR-0005](docs/adr/0005-fixture-storage.md) |
-| Case-insensitive ES\|QL (Proposed) | Lowercase-normalized `keyword` + `cased` sub-field, backend subclass | `TO_LOWER` rewrite; query post-processing; lowercased fixtures | [ADR-0006](docs/adr/0006-case-insensitive-esql.md) |
+| Case-insensitive ES\|QL | Lowercase-normalized `keyword` + `cased` sub-field, backend subclass | `TO_LOWER` rewrite; query post-processing; lowercased fixtures | [ADR-0006](docs/adr/0006-case-insensitive-esql.md) |
 
 ## 14. Decision log
 

@@ -28,6 +28,11 @@ uv run forge convert                  # ES|QL, SPL and SQLite queries into build
 uv run forge fixtures fetch           # fetch-on-demand fixtures into .cache/fixtures/
 uv run forge cases check              # validate test cases, fixtures and provenance
 uv run forge test --require-coverage  # run TP/TN cases in in-memory SQLite (fast tier)
+
+# Backend tier (spec 007): real Elasticsearch, then both tiers compared
+docker compose -f docker-compose.backend.yml up -d
+uv run forge test --differential      # exit 3 = Elasticsearch unavailable
+FORGE_ES_URL=http://localhost:9200 uv run pytest -q tests/backend
 uv run pytest -q
 ```
 
@@ -63,7 +68,9 @@ Dropped or retired:
 Known limits: 7 of the 15 rules have a TP only on the capture they were written against, because attack_data has only one usable capture for those techniques. Two rules have vacuous TN cases (see [TRIAGE.md](tests/benign/TRIAGE.md)). Spec 016 mutation tests are the planned check against overfitting.
 
 ## Next steps
-1. Spec 007 onward toward v0.1: backend tier (Elasticsearch, differential tests), coverage layers, sabotage check, authoring agent, eval (see `DESIGN.md` §15).
+1. Spec 008 onward toward v0.1: coverage layers, sabotage check, authoring agent, eval (see `DESIGN.md` §15).
+
+Deploying the ES|QL output: use `pipelines/es_index_template.json` (lowercase-normalized `keyword` strings with a `cased` sub-field, `EventID` as `long`). Without it, matching is case-sensitive and differs from Sigma ([ADR-0006](docs/adr/0006-case-insensitive-esql.md)).
 
 ## Origin
 This project started in the maintainer's idea hub and moved here with its history. The shared workflow (`docs/WORKFLOW.md`), templates (`templates/`), and hard rules (`CLAUDE.md`) were copied over so this repo stands on its own.

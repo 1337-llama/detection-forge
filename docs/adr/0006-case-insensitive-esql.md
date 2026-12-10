@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (becomes Accepted when the maintainer merges the spec 007 PR) |
+| Status | Accepted (2026-12-10, PR #12) |
 | Date | 2026-12-10 |
 | Design sections | DESIGN.md §5.3 (case sensitivity), §5.2 |
 | Requirements affected | FR-004, FR-019, NFR-002 |
@@ -57,6 +57,7 @@ We will use **option A**:
 - `pipelines/es_index_template.json` becomes part of the detection contract. Anyone deploying the ES|QL output should use the same template; the README says so.
 - The `esql` golden files regenerate once, in the spec 007 PR, and the diff is reviewed as a behavior change.
 - Elasticsearch lowercases with Unicode rules, while the fast tier's `COLLATE NOCASE` folds ASCII only. For a value with non-ASCII cased letters (for example `É` vs `é`), the tiers can disagree. The differential test includes a non-ASCII case so that this shows up as a named, documented difference rather than a silent one; Windows fields in the seed scope are ASCII.
+- Found in the first full run (spec 007): `not X` is written `not coalesce(X, false)`, and the runner maps every field a query references, so missing fields behave as in Sigma and the fast tier.
 - Results are returned lowercased, so any future feature that shows matched values must read the `cased` sub-field.
 - `ForgeESQLBackend` lives in `forge/` and is registered in `pipelines/forge.yml` in place of the stock `esql` backend; Splunk and SQLite are unchanged.
 - Revisit if a later `pySigma-backend-elasticsearch` release adds a case-insensitive option, or if ES|QL gains case-insensitive operators.

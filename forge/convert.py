@@ -39,6 +39,29 @@ class Conversion:
     cached: bool = False
 
 
+# Backends that live in this project rather than in a pySigma plugin.
+LOCAL_BACKENDS = {"forge-esql": ("forge.esql", "ForgeESQLBackend")}
+
+
+def _local_backend(name: str):
+    import importlib
+
+    module, cls = LOCAL_BACKENDS[name]
+    return getattr(importlib.import_module(module), cls)
+
+
+def _local_backend_digest() -> str:
+    """Source hashes of local backends, so the cache notices a change to them."""
+    import hashlib
+    import importlib.util
+
+    out = []
+    for name, (module, _) in sorted(LOCAL_BACKENDS.items()):
+        origin = importlib.util.find_spec(module).origin
+        out.append(f"{name}={hashlib.sha256(Path(origin).read_bytes()).hexdigest()[:16]}")
+    return ";".join(out)
+
+
 def load_config(path: Path) -> list[Target]:
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -54,7 +77,7 @@ def load_config(path: Path) -> list[Target]:
 
     plugins = InstalledSigmaPlugins.autodiscover()
     for t in targets:
-        if t.backend not in plugins.backends:
+        if t.backend not in plugins.backends and t.backend not in LOCAL_BACKENDS:
             raise ConfigError(f"target {t.name}: unknown backend '{t.backend}'")
         for p in t.pipelines:
             if p not in plugins.pipelines:
@@ -69,7 +92,7 @@ def _versions() -> str:
         for d in metadata.distributions()
         if (d.metadata["Name"] or "").lower().replace("_", "-").startswith("pysigma")
     }
-    return ";".join(f"{n}={v}" for n, v in sorted(names.items()))
+    return ";".join(f"{n}={v}" for n, v in sorted(names.items())) + ";" + _local_backend_digest()
 
 
 def _build_backend(t: Target):
@@ -80,7 +103,8 @@ def _build_backend(t: Target):
     for name in t.pipelines:
         p = plugins.pipelines[name]()
         pipeline = p if pipeline is None else pipeline + p
-    return plugins.backends[t.backend](processing_pipeline=pipeline)
+    cls = _local_backend(t.backend) if t.backend in LOCAL_BACKENDS else plugins.backends[t.backend]
+    return cls(processing_pipeline=pipeline)
 
 
 def _rule_files(paths: list[Path]) -> list[Path]:

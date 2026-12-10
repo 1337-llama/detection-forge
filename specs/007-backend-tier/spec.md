@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Ready |
+| Status | Done |
 | Traces to | FR-004, FR-019, NFR-002, NFR-006, NFR-007, ADR-0003, ADR-0006, DESIGN.md §5.3, D-08 |
 | Milestone | M3 |
 | Depends on | Specs 002, 005, 006 |
