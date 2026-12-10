@@ -28,7 +28,7 @@ LEVELS = ("none", "tagged", "tested", "validated")
 VALIDATING_SOURCES = frozenset({"lab", "public-dataset"})
 TAG_RE = re.compile(r"^attack\.(t\d{4}(?:\.\d{3})?)$", re.IGNORECASE)
 DIFF_PATHS = ("rules", "tests/cases", "tests/benign", "fixtures", "pipelines")
-NAVIGATOR_VERSION = "5.3.2"  # VERIFY: confirmed by a manual Navigator load (spec 008 T7)
+NAVIGATOR_VERSION = "5.3.2"  # attack-navigator nav-app/package.json; layer 4.5 per globals.ts (spec 008 T7)
 ATTACK_MAJOR = "20"
 COLORS = {"none": "#ffffff", "tagged": "#fde68a", "tested": "#93c5fd", "validated": "#16a34a"}
 
