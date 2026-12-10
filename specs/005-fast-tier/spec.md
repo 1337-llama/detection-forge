@@ -15,8 +15,9 @@
 - As a reviewer, I want test results in the PR comment, so that I can see what was proven without opening CI logs.
 
 ## Acceptance criteria (EARS)
-- AC-1: WHEN `forge test` runs, THE command SHALL, for each case, create an in-memory SQLite database, load the fixture into a table `logs` with one `TEXT COLLATE NOCASE` column per field (union of keys), register the backend's REGEXP and CIDR functions from `sigma.backends.sqlite.runtime`, run the rule's SQLite query, and compare the row count with `expect.min_hits` / `expect.max_hits`.
+- AC-1: WHEN `forge test` runs, THE command SHALL, for each case, create an in-memory SQLite database, load the fixture into a table `logs` with one `TEXT COLLATE NOCASE` column per field: the union of the fixture's keys and every field the query references, so a field missing from the fixture is a NULL column and evaluates as no match, as Sigma requires, never as a "no such column" error. All columns have TEXT affinity, so a numeric literal such as `EventID=10` is compared as text (`'10'`), which matches the stored value, register the backend's REGEXP and CIDR functions from `sigma.backends.sqlite.runtime`, run the rule's SQLite query, and compare the row count with `expect.min_hits` / `expect.max_hits`.
 - AC-2: THE fast tier SHALL match string values case-insensitively for equality, wildcard and contains comparisons. A test with a mixed-case fixture (for example `C:\WINDOWS\system32\LSASS.EXE`) SHALL prove it.
+- AC-2a: WHEN a query references a field that no event in the fixture has, THE case SHALL run and count that condition as not matching, and a unit test SHALL prove it for both a positive selection and a `not` filter.
 - AC-3: WHEN `--rule <id>` is given, THE command SHALL run only that rule's cases.
 - AC-4: THE command SHALL write JUnit XML (`--junit <path>`, one testcase per case, named `<rule-id>::<case name>`) and exit 1 if any case fails or errors.
 - AC-5: WHEN `--require-coverage` is given, THE command SHALL also fail on the FR-005 coverage gaps reported by spec 004's check.
