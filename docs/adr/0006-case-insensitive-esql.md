@@ -33,18 +33,30 @@ Run [48662705101](https://github.com/1337-llama/detection-forge/actions/runs/486
 | ES\|QL result values | lowercased | Returned field values are the normalized ones; the `cased` sub-field returns the original |
 | `from * \| stats count(*) by _index` (with `metadata _index`) | `other-index`, `forge-spike` | `*` skips hidden/system indices but reads **every** other index |
 
+Follow-up run [48663291107](https://github.com/1337-llama/detection-forge/actions/runs/48663291107) (PR #12 review):
+
+| Check | Result | Meaning |
+|---|---|---|
+| `EventID == 10` with `EventID` mapped `keyword` | HTTP 400, type error | The committed ES\|QL uses integer literals, so `EventID` must be numeric |
+| `EventNum == 10` with the field mapped `long` | 1 row | Numeric mapping works with the generated literal |
+| `EventNum == "10"` on `long` | HTTP 400 | Types must match in both directions |
+| `"STRAßE.EXE"` stored, `== "straße.exe"` / `== "STRASSE.EXE"` | 1 / 0 | Lowercasing is Unicode-aware (`É`→`é`) but does not fold `ß`→`ss` |
+| 300-character value, `like "*tail-marker*"` with `ignore_above: 32766` | 1 row | Long command lines are indexed when `ignore_above` is set explicitly |
+
 Both VERIFY items are resolved: the first holds, and the second holds for case-sensitive `re`; `re|i` can't use an inline flag.
 
 ## Decision
 We will use **option A**:
-- Every string field is `keyword` with a `lowercase` normalizer and a `cased` sub-field (`pipelines/es_index_template.json`).
+- Every string field is `keyword` with a `lowercase` normalizer, `ignore_above: 32766` (set explicitly; the dynamic default of 256 would drop long command lines from the index) and a `cased` sub-field (`pipelines/es_index_template.json`).
+- `EventID` is mapped explicitly as `long`, because the generated queries compare it with integer literals. Any other field a rule compares numerically gets an explicit numeric mapping in the template, in the PR that adds the rule.
 - `ForgeESQLBackend` lowercases plain (non-`cased`) string values for every operator, and sends `re` and `cased` comparisons to `<field>.cased`.
 - `re|i` raises a conversion error naming this ADR (no seed rule uses it). A later spec can add it by lowercasing the pattern's literal characters, with tests.
-- Because the generated query reads `from *`, the backend runner refuses to run (exit 2, "cluster is not dedicated") when any non-hidden index other than its own exists. The committed ES\|QL stays deployable, with no test-only index name in it.
+- Because the generated query reads `from *`, the backend runner refuses to run (exit 2, "cluster is not dedicated") when any non-hidden index, data stream or alias other than its own exists. The committed ES\|QL stays deployable, with no test-only index name in it.
 
 ## Consequences
 - `pipelines/es_index_template.json` becomes part of the detection contract. Anyone deploying the ES|QL output should use the same template; the README says so.
 - The `esql` golden files regenerate once, in the spec 007 PR, and the diff is reviewed as a behavior change.
+- Elasticsearch lowercases with Unicode rules, while the fast tier's `COLLATE NOCASE` folds ASCII only. For a value with non-ASCII cased letters (for example `É` vs `é`), the tiers can disagree. The differential test includes a non-ASCII case so that this shows up as a named, documented difference rather than a silent one; Windows fields in the seed scope are ASCII.
 - Results are returned lowercased, so any future feature that shows matched values must read the `cased` sub-field.
 - `ForgeESQLBackend` lives in `forge/` and is registered in `pipelines/forge.yml` in place of the stock `esql` backend; Splunk and SQLite are unchanged.
 - Revisit if a later `pySigma-backend-elasticsearch` release adds a case-insensitive option, or if ES|QL gains case-insensitive operators.

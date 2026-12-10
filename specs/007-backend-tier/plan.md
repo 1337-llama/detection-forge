@@ -3,7 +3,7 @@
 ## Approach
 1. **Spike (T1, done).** Elasticsearch 9.5.7 in GitHub Actions confirmed option A; results are in ADR-0006.
 2. `forge/esql.py`: `ForgeESQLBackend(ESQLBackend)` lowercases non-`cased` plain string values and routes `re`/`cased` comparisons to `<field>.cased`. Register it in `pipelines/forge.yml` as the `esql` target; regenerate the `esql` golden files.
-3. `pipelines/es_index_template.json`: a dynamic template maps every string to `keyword` with a `lowercase` normalizer and a `cased` sub-field; `EventID` stays `keyword` too, matching the fast tier's text affinity.
+3. `pipelines/es_index_template.json`: a dynamic template maps every string to `keyword` with a `lowercase` normalizer, explicit `ignore_above: 32766` and a `cased` sub-field; `EventID` is mapped `long` because the generated ES|QL compares it with integer literals (a `keyword` mapping is a type error, per the ADR-0006 follow-up spike).
 4. `forge/backend_es.py`: a small client on `urllib` (no new dependency): health wait, create index, `_bulk`, refresh, `_query`, delete. Errors map to `BackendUnavailable` (exit 3).
 5. `forge/testing.py`: tiers become pluggable (`sqlite`, `elastic`); `--differential` runs both and compares hit counts per case.
 6. `docker-compose.backend.yml` and `.github/workflows/backend.yml`.
