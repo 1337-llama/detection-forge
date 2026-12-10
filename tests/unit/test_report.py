@@ -1,0 +1,96 @@
+import json
+
+from forge.report import (MARKER, MAX_COMMENT_CHARS, escape, find_comment, load_artifact,
+                          render, resolve_pr, summarize)
+
+SHA = "a" * 40
+
+
+def good_summary(**over):
+    d = {"version": 1, "commit": SHA,
+         "lint": {"ok": False, "error": None, "findings": [
+             {"file": "rules/a.yml", "code": "DF011", "path": "author", "message": "author must be x"}]},
+         "convert": {"ok": True, "error": None, "results": [
+             {"rule_id": "r1", "file": "rules/a.yml", "target": "esql", "ok": True, "query_sha256": "b" * 64}]}}
+    d.update(over)
+    return d
+
+
+def write(tmp_path, data):
+    p = tmp_path / "summary.json"
+    p.write_text(data if isinstance(data, str) else json.dumps(data))
+    return p
+
+
+def test_summarize_roundtrip_matches_schema(tmp_path):  # AC-2
+    (tmp_path / "lint.json").write_text("[]")
+    (tmp_path / "m.json").write_text(json.dumps([{"rule_id": "r", "file": "f", "target": "esql", "ok": True}]))
+    s = summarize(SHA, tmp_path / "lint.json", tmp_path / "m.json")
+    data, problem = load_artifact(write(tmp_path, s))
+    assert problem is None and data["lint"]["ok"] and data["convert"]["ok"]
+
+
+def test_summarize_missing_inputs_still_valid(tmp_path):  # AC-2 (even on failure)
+    s = summarize(SHA, tmp_path / "nope.json", None)
+    data, problem = load_artifact(write(tmp_path, s))
+    assert problem is None and not data["lint"]["ok"] and not data["convert"]["ok"]
+
+
+def test_render_has_marker_and_tables(tmp_path):  # AC-3
+    body = render(*load_artifact(write(tmp_path, good_summary())))
+    assert body.startswith(MARKER) and "DF011" in body and "1/1 conversions" in body
+
+
+def test_oversize_invalid_and_schema_failures_render_unavailable(tmp_path):  # AC-5
+    big = write(tmp_path, "x" * 1_000_001)
+    assert load_artifact(big)[1] == "artifact too large"
+    assert load_artifact(write(tmp_path, "{not json"))[1] == "artifact is not valid JSON"
+    assert load_artifact(write(tmp_path, good_summary(version=2)))[1].startswith("artifact does not match")
+    assert load_artifact(tmp_path / "absent.json")[1] == "artifact not found"
+    assert "Results unavailable" in render(None, "artifact too large")
+
+
+def test_escape_neutralizes_markdown_html_mentions():  # AC-6
+    s = escape("<img src=x onerror=alert(1)> @maintainer [link](http://evil) | x\ny")
+    assert "<" not in s and "@maintainer" not in s and "\\[" in s and "\\|" in s and "\n" not in s
+
+
+def test_comment_length_capped(tmp_path):  # AC-6
+    findings = [{"file": f"rules/{i}.yml", "code": "DF011", "path": "author", "message": "m" * 1900}
+                for i in range(100)]
+    body = render(*load_artifact(write(tmp_path, good_summary(lint={"ok": False, "error": None, "findings": findings}))))
+    assert len(body) <= MAX_COMMENT_CHARS and "Truncated" in body
+
+
+def event(sha=SHA, repo="fork-owner/detection-forge", branch="feature"):
+    return {"workflow_run": {"head_sha": sha, "head_branch": branch, "pull_requests": [],
+                             "head_repository": {"full_name": repo}}}
+
+
+def pull(n, sha=SHA, repo="fork-owner/detection-forge", branch="feature", state="open"):
+    return {"number": n, "state": state, "head": {"sha": sha, "ref": branch, "repo": {"full_name": repo}}}
+
+
+def test_resolve_pr_for_fork_with_empty_pull_requests():  # AC-4
+    assert resolve_pr(event(), [pull(7)], {"commit": SHA}) == 7
+
+
+def test_resolve_pr_no_match_posts_nothing():  # AC-4
+    assert resolve_pr(event(), [pull(7, sha="c" * 40)], None) is None
+    assert resolve_pr(event(), [pull(7, repo="other/detection-forge")], None) is None
+    assert resolve_pr(event(), [pull(7, state="closed")], None) is None
+    assert resolve_pr(event(), [], None) is None
+
+
+def test_resolve_pr_commit_mismatch_posts_nothing():  # AC-4a
+    assert resolve_pr(event(), [pull(7)], {"commit": "d" * 40}) is None
+
+
+def test_find_comment_requires_marker_and_bot():  # AC-4b
+    comments = [
+        {"id": 1, "user": {"login": "someone"}, "body": MARKER + " spoof"},
+        {"id": 2, "user": {"login": "github-actions[bot]"}, "body": "other bot comment"},
+        {"id": 3, "user": {"login": "github-actions[bot]"}, "body": MARKER + "\nreal"},
+    ]
+    assert find_comment(comments) == 3
+    assert find_comment(comments[:2]) is None

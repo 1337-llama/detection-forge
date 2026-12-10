@@ -4,7 +4,7 @@
 | Field | Value |
 |---|---|
 | Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
-| Version | 1.4 |
+| Version | 1.5 |
 | Last updated | 2026-12-09 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
@@ -14,6 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.5 | 2026-12-09 | §5.3: case-insensitive matching requirement for specs 005/007 (PR #6 review) |
 | 1.4 | 2026-12-09 | §15: spec 004 owns the project field-mapping pipeline |
 | 1.3 | 2026-12-09 | §5.1: ATT&CK bundle read with the standard library (spec 001 build) |
 | 1.2 | 2026-12-09 | Approved by the maintainer; ADRs accepted |
@@ -214,6 +215,8 @@ sequenceDiagram
 **Fast tier (ADR-0002).** For each case: create an in-memory SQLite database, load the fixture JSONL into a table with one column per field, register the backend's runtime functions (REGEXP, CIDR) with `register_sqlite_functions` and `register_cidr` from `sigma.backends.sqlite.runtime` (present in `pySigma-backend-sqlite` 2.3.0), run the converted query, count rows, and compare with `expect`.
 
 **Backend tier (ADR-0003).** Elasticsearch single node in Docker Compose. Per run: create an index per fixture from the project index template (`pipelines/es_index_template.json`), bulk-load events, refresh, run each converted ES\|QL query through the `_query` API, compare counts, delete the indices.
+
+**Case sensitivity.** Sigma matching is case-insensitive, but the ES\|QL and SQLite queries from spec 002 compare strings case-sensitively, unlike SPL. For example, a lowercase `system32` in real Sysmon data would slip past the exact-path LSASS filter, and `GrantedAccess` may be uppercase. Specs 005 and 007 must make both tiers match case-insensitively, through backend options, query post-processing, lowercased columns, or an index normalizer. A differential test with mixed-case fixtures proves it.
 
 **Differential test (FR-019).** Every case runs in both tiers on backend runs. A disagreement fails the run and names the rule, case, and both counts. This catches field-mapping and case-sensitivity mistakes that a single engine hides.
 

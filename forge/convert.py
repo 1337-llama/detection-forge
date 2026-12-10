@@ -101,6 +101,7 @@ def convert_all(paths: list[Path], targets: list[Target], root: Path,
     results: list[Conversion] = []
     selected = [t for t in targets if only_target in (None, t.name)]
     backends = {}
+    seen_ids: dict[str, str] = {}
     for f in _rule_files(paths):
         text = f.read_text(encoding="utf-8")
         rel = f.resolve().relative_to(root.resolve()).as_posix() if f.resolve().is_relative_to(root.resolve()) else f.as_posix()
@@ -113,6 +114,12 @@ def convert_all(paths: list[Path], targets: list[Target], root: Path,
             continue
         if only_rule not in (None, rule_id):
             continue
+        if rule_id in seen_ids:
+            for t in selected:
+                results.append(Conversion(rule_id, rel, t.name, None,
+                                          f"duplicate rule id (also in {seen_ids[rule_id]})"))
+            continue
+        seen_ids[rule_id] = rel
         for t in selected:
             key = hashlib.sha256(f"{text}\n{t.key()}\n{versions}".encode()).hexdigest()
             cached = cache_dir / f"{key}.txt"
@@ -135,8 +142,13 @@ def convert_all(paths: list[Path], targets: list[Target], root: Path,
     return sorted(results)
 
 
-def write_outputs(results: list[Conversion], root: Path) -> Path:
+def write_outputs(results: list[Conversion], root: Path, clean: bool = True) -> Path:
+    """Write queries and the manifest. With clean=True (unfiltered runs), remove
+    query files left over from deleted or renamed rules first."""
     out_dir = root / OUT_DIR
+    if clean:
+        for old in out_dir.glob("*/*.txt"):
+            old.unlink()
     manifest = []
     for c in results:
         entry = {"rule_id": c.rule_id, "file": c.file, "target": c.target, "ok": c.error is None}

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Ready |
+| Status | In progress |
 | Traces to | FR-007, NFR-001, NFR-003, threats T-03, T-13 |
 | Milestone | M1 |
 | Depends on | Specs 001, 002 |
