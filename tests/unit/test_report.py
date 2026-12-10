@@ -94,3 +94,48 @@ def test_find_comment_requires_marker_and_bot():  # AC-4b
     ]
     assert find_comment(comments) == 3
     assert find_comment(comments[:2]) is None
+
+
+def write_tests(tmp_path, results, errors=()):
+    p = tmp_path / "tests.json"
+    p.write_text(json.dumps({"results": results, "errors": list(errors)}))
+    return p
+
+
+def case(name, status="pass", known_fp=False, hits=0, message=""):
+    return {"rule_id": "r1", "case": name, "kind": "true_negative", "status": status,
+            "hits": hits, "known_fp": known_fp, "message": message}
+
+
+def test_summary_tests_section_counts_failures_and_known_fps(tmp_path):  # spec 005 AC-7
+    t = write_tests(tmp_path, [case("tp"), case("fp", known_fp=True, hits=2),
+                              case("bad", status="fail", hits=0, message="expected >= 1 hits")])
+    s = summarize(SHA, None, None, t)
+    data, problem = load_artifact(write(tmp_path, s))
+    assert problem is None
+    tests = data["tests"]
+    assert (tests["passed"], tests["total"], tests["known_fp"], tests["ok"]) == (2, 3, 1, False)
+    assert [f["case"] for f in tests["failures"]] == ["fp", "bad"]
+    body = render(data)
+    assert "| Tests | ❌ fail | 2/3 cases, 1 known FP(s) |" in body
+    assert "r1::fp | known FP | 2 |" in body and "r1::bad | fail | 0 |" in body
+
+
+def test_summary_tests_missing_or_errors_not_ok(tmp_path):  # spec 005 AC-7
+    assert not summarize(SHA, None, None, tmp_path / "absent.json")["tests"]["ok"]
+    s = summarize(SHA, None, None, write_tests(tmp_path, [case("tp")], ["coverage gap: r2"]))
+    assert not s["tests"]["ok"] and "coverage gap" in render(load_artifact(write(tmp_path, s))[0])
+
+
+def test_render_without_tests_section_says_not_run(tmp_path):
+    assert "| Tests | ➖ not run |" in render(*load_artifact(write(tmp_path, good_summary())))
+
+
+def test_truncation_cuts_on_row_boundary(tmp_path):  # spec 005 AC-7
+    findings = [{"file": f"rules/{i}.yml", "code": "DF011", "path": "author", "message": "m" * 1900}
+                for i in range(100)]
+    body = render(*load_artifact(write(tmp_path, good_summary(lint={"ok": False, "error": None, "findings": findings}))))
+    rows = [ln for ln in body.splitlines() if ln.startswith("| rules/")]
+    assert rows and all(ln.endswith("|") and len(ln) > 1900 for ln in rows)
+    assert body.endswith("_Truncated: see the CI artifact for the full results._\n")
+    assert len(body) <= MAX_COMMENT_CHARS

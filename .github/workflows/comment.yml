@@ -46,7 +46,17 @@ jobs:
           PR=$(uv run forge ci resolve-pr --event "$GITHUB_EVENT_PATH" --pulls "$WORK/pulls.json" --summary "$ART")
           if [ -z "$PR" ]; then echo "No matching open PR; nothing to post."; exit 0; fi
           uv run forge report "$ART" --out "$WORK/comment.md"
-          gh api -X GET "repos/$REPO/issues/$PR/comments" -f per_page=100 > "$WORK/comments.json"
+          # Page through every comment: the marker comment may be past page 1.
+          page=1
+          : > "$WORK/pages.jsonl"
+          while :; do
+            gh api -X GET "repos/$REPO/issues/$PR/comments" -f per_page=100 -f page="$page" > "$WORK/page.json"
+            jq -c '.[]' "$WORK/page.json" >> "$WORK/pages.jsonl"
+            [ "$(jq 'length' "$WORK/page.json")" -lt 100 ] && break
+            page=$((page + 1))
+            [ "$page" -gt 50 ] && break
+          done
+          jq -s '.' "$WORK/pages.jsonl" > "$WORK/comments.json"
           CID=$(uv run forge ci find-comment --comments "$WORK/comments.json")
           if [ -n "$CID" ]; then
             gh api -X PATCH "repos/$REPO/issues/comments/$CID" -F body=@"$WORK/comment.md" > /dev/null
