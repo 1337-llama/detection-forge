@@ -1,0 +1,9 @@
+source: public-dataset
+origin: splunk/attack_data T1003.001/atomic_red_team/windows-sysmon_creddump.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: 4a14c1dd18142a7cde4cce6d140786b8fd37fac57dcd14730ebdaa34dca8bc90
+trimmed_from: a37b69dce32eaff6b5c1fdb4bb9cbea6dec78a4fbd22cd41362ab0e377f075ef
+filters:
+- EventID=10
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1003.001/atomic_red_team

@@ -1,0 +1,9 @@
+source: public-dataset
+origin: splunk/attack_data T1558.003/rubeus/windows-sysmon.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: 6089c33b021034dc745e3398ef0249be349af24388c0aea75d77ca6627497adc
+trimmed_from: dcae856a516c000816cc825d35286105bd6b842df51eb87056c83a2abe76b811
+filters:
+- EventID=1
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1558.003/rubeus

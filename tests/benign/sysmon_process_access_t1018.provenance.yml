@@ -1,0 +1,22 @@
+source: public-dataset
+origin: splunk/attack_data T1018/atomic_red_team/windows-sysmon.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: 09eb0f49eea09902a3f4b0279b07b9b4a8553aa90076272f77c543b473c135a7
+trimmed_from: 0eeaa25cc569a9a7b52e5775175e1d73605fc5848cf89e43c49d2fa93b669ba3
+filters:
+- EventID=10
+- not SourceImage~\net.exe
+- not SourceImage~\net1.exe
+- not SourceImage~\nltest.exe
+- not SourceImage~\ping.exe
+- not SourceImage~\arp.exe
+- not SourceImage~\nslookup.exe
+- not SourceImage~\adfind.exe
+- not SourceImage~adidnsdump
+- every=40
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1018/atomic_red_team
+benign_reason: Background events from a public capture of a technique outside TA0006
+  (T1018 Remote System Discovery, Atomic Red Team). The attack's own processes named
+  in the dataset metadata (net, nltest, ping, arp, nslookup, adidnsdump, AdFind) are
+  excluded.

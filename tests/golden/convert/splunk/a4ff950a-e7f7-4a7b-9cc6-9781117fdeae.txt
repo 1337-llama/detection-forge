@@ -1,0 +1,1 @@
+Channel="Security" EventID=4738 UserAccountControl="*%%2096*"

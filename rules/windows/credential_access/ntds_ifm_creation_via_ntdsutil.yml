@@ -1,0 +1,24 @@
+title: NTDS Install From Media Created With Ntdsutil
+id: 1c880d40-2227-4883-b317-3b9642f11f18
+status: experimental
+description: Detects ntdsutil creating an install-from-media (IFM) set, which writes a copy of ntds.dit and the SYSTEM hive that can be cracked offline.
+references:
+    - https://attack.mitre.org/techniques/T1003/003/
+author: detection-forge
+date: 2026-12-10
+tags:
+    - attack.credential-access
+    - attack.t1003.003
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        CommandLine|contains|all:
+            - 'ntdsutil'
+            - 'ifm'
+            - 'create'
+    condition: selection
+falsepositives:
+    - Planned domain controller promotion using install from media
+level: high

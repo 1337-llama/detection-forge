@@ -1,0 +1,10 @@
+source: public-dataset
+origin: splunk/attack_data T1552.002/autoadminlogon/windows-sysmon.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: 4610fdab0777006f12f02ee9f8c4d3a0ebf5b59e2412a8918f8220cfce596a12
+trimmed_from: dbeffd8bf951771952046f3d81444f16e444a8470bab33d1442c20f69ab6bd19
+filters:
+- EventID=1
+- Image~\reg.exe
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1552.002/autoadminlogon

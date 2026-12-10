@@ -1,0 +1,1 @@
+SELECT * FROM logs WHERE Channel='Microsoft-Windows-Sysmon/Operational' AND (EventID=1 AND ((Image LIKE '%\\Rubeus.exe' ESCAPE '\' OR OriginalFileName='Rubeus.exe') OR (CommandLine LIKE '% kerberoast%' ESCAPE '\' OR CommandLine LIKE '% asreproast%' ESCAPE '\' OR CommandLine LIKE '%Invoke-Kerberoast%' ESCAPE '\')))

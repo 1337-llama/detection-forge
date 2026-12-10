@@ -1,0 +1,1 @@
+Channel="Security" EventID=4663 (ObjectName IN ("*\\FileZilla\\recentservers.xml", "*\\FileZilla\\sitemanager.xml")) NOT (ProcessName IN ("C:\\Program Files\\FileZilla FTP Client\\filezilla.exe", "C:\\Program Files (x86)\\FileZilla FTP Client\\filezilla.exe"))

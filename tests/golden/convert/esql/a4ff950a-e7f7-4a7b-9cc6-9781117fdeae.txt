@@ -1,0 +1,1 @@
+from * metadata _id, _index, _version | where Channel=="Security" and EventID==4738 and UserAccountControl like "*%%2096*"

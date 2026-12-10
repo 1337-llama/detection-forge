@@ -1,0 +1,23 @@
+title: NTDS Database Copied From A Volume Shadow Copy
+id: 45a5c92f-514e-4fac-b4bd-889eef62270b
+status: experimental
+description: Detects a command line that reads ntds.dit through a volume shadow copy device path, a way to copy the locked Active Directory database.
+references:
+    - https://attack.mitre.org/techniques/T1003/003/
+author: detection-forge
+date: 2026-12-10
+tags:
+    - attack.credential-access
+    - attack.t1003.003
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        CommandLine|contains|all:
+            - 'HarddiskVolumeShadowCopy'
+            - '\ntds.dit'
+    condition: selection
+falsepositives:
+    - Backup software that copies ntds.dit from shadow copies by command line
+level: high

@@ -1,0 +1,1 @@
+from * metadata _id, _index, _version | where Channel=="Security" and EventID==4663 and (ends_with(ObjectName, "\\FileZilla\\recentservers.xml") or ends_with(ObjectName, "\\FileZilla\\sitemanager.xml")) and not (ProcessName in ("C:\\Program Files\\FileZilla FTP Client\\filezilla.exe", "C:\\Program Files (x86)\\FileZilla FTP Client\\filezilla.exe"))

@@ -90,3 +90,14 @@ def test_notice_and_no_project_pipeline():  # AC-8, AC-9
     assert "splunk/attack_data" in notice and "Apache License 2.0" in notice
     assert not (REPO / "pipelines/forge_windows.yml").exists()
     assert "No project field-mapping pipeline is needed" in (REPO / "DESIGN.md").read_text()
+
+
+def test_unsupported_rule_exempt_from_coverage(tmp_path):  # spec 006 review: retired, not deleted
+    setup_repo(tmp_path, [TP, TN])
+    other = VALID_RULE.replace("0b5f2f8e-1c2d-4e3f-8a9b-0c1d2e3f4a5b", "1c6a3f9e-2d3e-4f40-9bac-1d2e3f4a5b6c")
+    write_rule(tmp_path, "rules/windows/credential_access/b.yml", other)
+    assert check(tmp_path, "--require-coverage").exit_code == 1
+    write_rule(tmp_path, "rules/windows/credential_access/b.yml",
+               other.replace("status: experimental", "status: unsupported"))
+    r = check(tmp_path, "--require-coverage")
+    assert r.exit_code == 0, r.output

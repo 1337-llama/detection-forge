@@ -1,0 +1,13 @@
+source: public-dataset
+origin: splunk/attack_data T1078/special_logon_on_mulitple_hosts/windows-security.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: a65b85b2dd322c48f433014a2cbf3f748ed65a1fd93c2b4db680a0fdb52ab899
+trimmed_from: 5591d05558a0ac74ad9f24c4b418d70b192f98efeaaba42de98f00ba72a1f71c
+filters:
+- xml-only (skipped 147 non-XML lines)
+- Channel=Security
+- every=2
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1078/special_logon_on_mulitple_hosts
+benign_reason: Events from a public capture of a technique outside TA0006 (T1078 Valid
+  Accounts, special logon on multiple hosts). Selected by channel and event type only.

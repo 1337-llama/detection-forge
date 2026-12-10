@@ -1,0 +1,1 @@
+Channel="Microsoft-Windows-Sysmon/Operational" EventID=1 ((CommandLine="*comsvcs*" CommandLine="*minidump*") OR ((CommandLine IN ("* -ma *", "* /ma *")) CommandLine="*lsass*") OR (Image="*\\createdump.exe" (CommandLine IN ("* -u *", "* --full *"))))

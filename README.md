@@ -8,7 +8,7 @@
 | Doc | Status | What it is |
 |---|---|---|
 | [IDEA.md](IDEA.md) | Ready for design | Problem, goals, MVP focus, stress test, success metrics |
-| [DESIGN.md](DESIGN.md) | Approved (v1.2) | Requirements, architecture, threat model, AI design, milestones and spec backlog. Decisions in [docs/adr](docs/adr/) |
+| [DESIGN.md](DESIGN.md) | Approved (v1.7) | Requirements, architecture, threat model, AI design, milestones and spec backlog. Decisions in [docs/adr](docs/adr/) |
 | [CLAUDE.md](CLAUDE.md) | Active | Project context and guardrails for Claude |
 
 ## The core idea in one picture
@@ -31,9 +31,39 @@ uv run forge test --require-coverage  # run TP/TN cases in in-memory SQLite (fas
 uv run pytest -q
 ```
 
+## Seed rules (spec 006)
+Fifteen tested Windows credential access rules covering 12 of the 13 seed techniques, all `experimental`, plus one `unsupported` rule kept without a test (see below). Each one has at least one true-positive case on a public [splunk/attack_data](https://github.com/splunk/attack_data) capture (Apache-2.0, `fixtures/attack_data/`) and true-negative cases on all seven [benign baseline](tests/benign/README.md) files.
+
+"Written against" names the capture inspected while writing the rule. "Documentation" means the rule was written from public technique documentation before any capture was imported (the five spec 001 rules). Where a technique has only one usable capture, the TP shares it with authoring; this is marked *same capture*.
+
+| Rule | Technique | Log source | Written against | TP fixture source |
+|---|---|---|---|---|
+| Suspicious Access Rights to LSASS Memory | T1003.001 | Sysmon 10 | Documentation | `T1003.001/atomic_red_team/windows-sysmon_creddump.log` |
+| LSASS Dumped Via Command-Line Dump Utilities | T1003.001 | Sysmon 1 | `T1003.001/atomic_red_team/windows-sysmon.log` (procdump, comsvcs) | `T1003.001/atomic_red_team/createdump_windows-sysmon.log`; plus *same capture* for the procdump/comsvcs branches |
+| SAM Registry Hive Exported With Reg.exe | T1003.002 | Sysmon 1 | Documentation | `T1003.002/atomic_red_team/windows-sysmon.log` |
+| LSA Secrets Registry Hive Exported With Reg.exe | T1003.004 | Sysmon 1 | Documentation (mirrors the SAM rule) | `T1003.002/atomic_red_team/windows-sysmon.log` |
+| NTDS Install From Media Created With Ntdsutil | T1003.003 | Sysmon 1 | `T1003.003/atomic_red_team/windows-sysmon.log` | *Same capture* (only one with process creation) |
+| NTDS Database Copied From A Volume Shadow Copy | T1003.003 | Sysmon 1 | `T1003.003/atomic_red_team/windows-sysmon.log` | *Same capture* |
+| Directory Replication Requested by a Non-Computer Account | T1003.006 | Security 4662 | Documentation | `T1003.006/mimikatz/xml-windows-security.log` |
+| Kerberos Service Ticket Requested With RC4 Encryption | T1558.003 | Security 4769 | Documentation | `T1558.003/kerberoasting_spn_request_with_rc4_encryption/windows-xml.log` |
+| Kerberos Ticket Roasting Tool Executed | T1558.003 | Sysmon 1 | Documentation (Rubeus usage) | `T1558.003/rubeus/windows-sysmon.log` |
+| Kerberos Pre-Authentication Disabled On An Account | T1558.004 | Security 4738 | `T1558.004/powershell/windows-security-xml.log` | *Same capture* |
+| Browser Credential Store Copied Outside The Browser Profile | T1555.003 | Sysmon 11 | `T1555.003/browser_credential_info_temp/braodo_browser_info.log` | *Same capture* |
+| FileZilla Saved Credentials File Accessed | T1552.001 | Security 4663 | `T1552.001/file_xml_config/filezilla_obj.log` | *Same capture* |
+| Winlogon DefaultPassword Set With Reg.exe | T1552.002 | Sysmon 1 | `T1552.002/autoadminlogon/windows-sysmon.log` | *Same capture* |
+| Group Policy Preferences Passwords Searched In SYSVOL | T1552.006 | Sysmon 1 | `T1552.006/findstr_gpp_discovery/windows-4688.log` (Security 4688) | `T1552.006/findstr_gpp_discovery/windows-security.log` (Sysmon 1) |
+| Certificate Requested For Another Identity With Certify Or Certipy | T1649 | Sysmon 1 | `T1649/certify_abuse/certify_esc1_abuse_sysmon.log` | *Same capture* |
+
+Dropped or retired:
+| Item | Reason |
+|---|---|
+| T1555.004 Windows Credential Manager | The only public capture (`T1555.004/vaultcli_creds`) is two Sysmon image-load (EventID 7) events, a log source outside the MVP scope (DESIGN.md §1.2). |
+| Rule "Registry Searched for Passwords With Reg.exe" (T1552.002, spec 001) | Kept, with `status: unsupported`. No public capture of `reg query ... /f password /s` was found, so it can't get a public-dataset TP (AC-2). It counts as tagged, not tested, and `--require-coverage` exempts it. T1552.002 is tested through the Winlogon DefaultPassword rule. |
+
+Known limits: 7 of the 15 rules have a TP only on the capture they were written against, because attack_data has only one usable capture for those techniques. Two rules have vacuous TN cases (see [TRIAGE.md](tests/benign/TRIAGE.md)). Spec 016 mutation tests are the planned check against overfitting.
+
 ## Next steps
-1. Spec [006](specs/006-seed-rules/spec.md): benign baseline, TP/TN fixtures and cases for the seed rules; it also turns on `--require-coverage` in CI.
-2. Specs 007 onward toward v0.1 (see `DESIGN.md` §15).
+1. Spec 007 onward toward v0.1: backend tier (Elasticsearch, differential tests), coverage layers, sabotage check, authoring agent, eval (see `DESIGN.md` §15).
 
 ## Origin
 This project started in the maintainer's idea hub and moved here with its history. The shared workflow (`docs/WORKFLOW.md`), templates (`templates/`), and hard rules (`CLAUDE.md`) were copied over so this repo stands on its own.

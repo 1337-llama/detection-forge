@@ -113,3 +113,54 @@ def test_fetch_hash_mismatch(tmp_path, monkeypatch):  # AC-5
     assert len(errs) == 1 and "hash mismatch" in errs[0]
     r = CliRunner().invoke(main, ["fixtures", "fetch", "--root", str(tmp_path)])
     assert r.exit_code == 1
+
+
+def test_exclude_and_every(tmp_path):  # spec 006 baseline selection
+    _, out = imp(tmp_path)
+    all_events = [json.loads(l) for l in out.read_text().splitlines()]
+    total = len(all_events)
+    dumpers = sum("dumper" in e.get("SourceImage", "") for e in all_events)
+    r, out = imp(tmp_path, "--exclude", "SourceImage~dumper")
+    assert r.exit_code == 0, r.output
+    events = [json.loads(l) for l in out.read_text().splitlines()]
+    assert dumpers and len(events) == total - dumpers and not any("dumper" in e.get("SourceImage", "") for e in events)
+    r, out = imp(tmp_path, "--every", "2")
+    assert len(out.read_text().splitlines()) == (total + 1) // 2
+    side = yaml.safe_load(out.with_name("x.provenance.yml").read_text())
+    assert side["filters"] == ["every=2"]
+    r, _ = imp(tmp_path, "--every", "0")
+    assert r.exit_code == 1
+
+
+def test_multiline_event_reassembled(tmp_path):  # spec 006: CommandLine with newlines
+    lines = [ln for ln in SAMPLE.read_text().splitlines() if ln.strip()]
+    first = lines[0].replace("</EventData>", "<Data Name='CommandLine'>a\nb\r\nc</Data></EventData>")
+    src = tmp_path / "multi.log"
+    src.write_text(first + "\n" + "\n".join(lines[1:]) + "\n")
+    from forge.fixtures import iter_attack_data_xml
+    events = list(iter_attack_data_xml(src))
+    assert len(events) == len(lines) and events[0]["CommandLine"].splitlines() == ["a", "b", "c"]
+    (tmp_path / "bad.log").write_text(lines[0][:-8] + "\n")
+    with pytest.raises(FixtureError):
+        list(iter_attack_data_xml(tmp_path / "bad.log"))
+
+
+def test_non_xml_lines_skipped_and_recorded(tmp_path):  # spec 006: mixed-format attack_data files
+    lines = [ln for ln in SAMPLE.read_text().splitlines() if ln.strip()]
+    src = tmp_path / "mixed.log"
+    src.write_text("###\n" + lines[0] + '\n{"EventID": "300"}\n' + "\n".join(lines[1:]) + "\n")
+    out = tmp_path / "f" / "x.jsonl"
+    r = CliRunner().invoke(main, ["fixtures", "import", "--source", "attack-data-xml", str(src), "--out", str(out),
+                                  "--origin", "sample", "--license", "Apache-2.0"])
+    assert r.exit_code == 0, r.output
+    assert len(out.read_text().splitlines()) == len(lines)
+    side = yaml.safe_load(out.with_name("x.provenance.yml").read_text())
+    assert side["filters"] == ["xml-only (skipped 2 non-XML lines)"]
+
+
+def test_2006_namespace_accepted_unknown_rejected():  # spec 006: T1558.004 capture uses the 2006 namespace
+    line = [ln for ln in SAMPLE.read_text().splitlines() if ln.strip()][0]
+    alt = line.replace("win/2004/08/events/event", "win/2006/08/events/event")
+    assert flatten_xml_event(alt)["EventID"] == flatten_xml_event(line)["EventID"]
+    with pytest.raises(FixtureError):
+        flatten_xml_event(line.replace("win/2004/08/events/event", "example.com/other"))

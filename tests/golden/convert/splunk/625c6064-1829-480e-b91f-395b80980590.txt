@@ -1,0 +1,1 @@
+Channel="Microsoft-Windows-Sysmon/Operational" EventID=11 (TargetFilename IN ("*\\Login Data", "*\\logins.json", "*\\key4.db")) NOT (TargetFilename IN ("*\\AppData\\Local\\Google\\Chrome\\User Data\\*", "*\\AppData\\Local\\Microsoft\\Edge\\User Data\\*", "*\\AppData\\Local\\BraveSoftware\\Brave-Browser\\User Data\\*", "*\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles\\*"))

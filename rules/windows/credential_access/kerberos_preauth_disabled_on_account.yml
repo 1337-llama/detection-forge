@@ -1,0 +1,24 @@
+title: Kerberos Pre-Authentication Disabled On An Account
+id: a4ff950a-e7f7-4a7b-9cc6-9781117fdeae
+status: experimental
+description: Detects a user account change (4738) that enables Don't Require Preauth, which makes the account AS-REP roastable.
+references:
+    - https://attack.mitre.org/techniques/T1558/004/
+    - https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/auditing/event-4738
+author: detection-forge
+date: 2026-12-10
+tags:
+    - attack.credential-access
+    - attack.t1558.004
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4738
+        # %%2096 renders as "'Don't Require Preauth' - Enabled"
+        UserAccountControl|contains: '%%2096'
+    condition: selection
+falsepositives:
+    - Legacy applications that require accounts without Kerberos pre-authentication
+level: medium

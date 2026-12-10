@@ -1,0 +1,28 @@
+title: Kerberos Ticket Roasting Tool Executed
+id: 30c4c880-e0d8-436a-a21a-9b8cb2397aac
+status: experimental
+description: Detects Rubeus or command lines that request roastable Kerberos tickets (kerberoast, asreproast, Invoke-Kerberoast).
+references:
+    - https://attack.mitre.org/techniques/T1558/003/
+    - https://github.com/GhostPack/Rubeus
+author: detection-forge
+date: 2026-12-10
+tags:
+    - attack.credential-access
+    - attack.t1558.003
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_img:
+        - Image|endswith: '\Rubeus.exe'
+        - OriginalFileName: 'Rubeus.exe'
+    selection_cmd:
+        CommandLine|contains:
+            - ' kerberoast'
+            - ' asreproast'
+            - 'Invoke-Kerberoast'
+    condition: 1 of selection_*
+falsepositives:
+    - Authorized penetration tests
+level: high

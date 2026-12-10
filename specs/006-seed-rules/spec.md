@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Ready |
+| Status | Done |
 | Traces to | G1, FR-005, NFR-008, DESIGN.md §1.2 (technique list), §5.6 (benign baseline) |
 | Milestone | M2 |
 | Depends on | Specs 004, 005 |

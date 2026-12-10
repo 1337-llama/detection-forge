@@ -114,9 +114,24 @@ def check_integrity(root: Path, cases: list[Case]) -> list[str]:
     return errors
 
 
+UNTESTED_STATUSES = frozenset({"unsupported", "deprecated"})
+
+
+def rule_status(root: Path, rfile: str) -> str | None:
+    try:
+        d = yaml.safe_load((root / rfile).read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return None
+    return str(d.get("status")) if isinstance(d, dict) else None
+
+
 def coverage_gaps(root: Path, cases: list[Case]) -> list[str]:
+    """FR-005 gaps. Rules with Sigma status unsupported or deprecated are exempt:
+    they stay in the repo (and count as tagged, not tested) but can't be proven."""
     gaps = []
     for rid, rfile in sorted(rule_ids(root).items(), key=lambda kv: kv[1]):
+        if rule_status(root, rfile) in UNTESTED_STATUSES:
+            continue
         mine = [c for c in cases if c.rule_id == rid]
         if not any(c.kind == "true_positive" for c in mine):
             gaps.append(f"{rfile}: no true_positive case")

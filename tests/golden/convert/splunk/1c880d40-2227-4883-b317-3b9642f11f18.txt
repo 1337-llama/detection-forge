@@ -1,0 +1,1 @@
+Channel="Microsoft-Windows-Sysmon/Operational" EventID=1 CommandLine="*ntdsutil*" CommandLine="*ifm*" CommandLine="*create*"

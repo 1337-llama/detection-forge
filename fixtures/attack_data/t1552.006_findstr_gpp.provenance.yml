@@ -1,0 +1,10 @@
+source: public-dataset
+origin: splunk/attack_data T1552.006/findstr_gpp_discovery/windows-security.log
+license: Apache-2.0
+retrieved_at: '2026-12-10'
+sha256: ee716b6caa98ae7351f498408c3aa8557af5a1734217e1443500588cbc57124c
+trimmed_from: 56f0d804116265ef36d0b507e774f8538c4dd7a5734cdc8fb747d61f992203c2
+filters:
+- xml-only (skipped 20 non-XML lines)
+- EventID=1
+url: https://github.com/splunk/attack_data/tree/master/datasets/attack_techniques/T1552.006/findstr_gpp_discovery
