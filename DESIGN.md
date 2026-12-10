@@ -5,7 +5,7 @@
 |---|---|
 | Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
 | Version | 1.8 |
-| Last updated | 2026-12-09 |
+| Last updated | 2026-12-10 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
 
@@ -14,7 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
-| 1.8 | 2026-12-10 | §5.3, §15: spec 007 written; ADR-0006 (case-insensitive ES\|QL) proposed with spike results |
+| 1.8 | 2026-12-10 | §5.3, §15: spec 007 written; ADR-0006 (case-insensitive ES\|QL) proposed with spike results; §16: spec 009 must flag status moves to unsupported/deprecated |
 | 1.7 | 2026-12-10 | §5.2: no project field-mapping pipeline (spec 004) |
 | 1.6 | 2026-12-10 | §15: specs 004–006 written |
 | 1.5 | 2026-12-09 | §5.3: case-insensitive matching requirement for specs 005/007 (PR #6 review) |
