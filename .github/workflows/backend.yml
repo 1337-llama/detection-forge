@@ -35,7 +35,7 @@ jobs:
           run=false
           if [ "$EVENT" != "pull_request" ] || [ "$HAS_LABEL" = "true" ]; then
             run=true
-          elif git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -Eq '^(pipelines/|forge/esql\.py|forge/backend_es\.py|forge/testing\.py|docker-compose\.backend\.yml|\.github/workflows/backend\.yml)'; then
+          elif git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -Eq '^(pipelines/|forge/esql\.py|forge/backend_es\.py|forge/testing\.py|forge/convert\.py|forge/cli\.py|tests/backend/|pyproject\.toml|uv\.lock|docker-compose\.backend\.yml|\.github/workflows/backend\.yml)'; then
             run=true
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"

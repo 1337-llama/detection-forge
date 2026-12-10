@@ -97,7 +97,7 @@ def test_cmd(root, rule_id, junit_path, json_out, require_coverage, backend, dif
     """Run TP/TN cases. Exit 0 pass, 1 failures, 2 configuration error, 3 backend unavailable."""
     from dataclasses import asdict
 
-    from .backend_es import BackendUnavailable, ESClient, NotDedicated, load_template
+    from .backend_es import BackendError, BackendUnavailable, ESClient, NotDedicated, load_template
     from .cases import check_integrity, coverage_gaps
     from .convert import ConfigError
     from .junit import to_junit
@@ -118,8 +118,8 @@ def test_cmd(root, rule_id, junit_path, json_out, require_coverage, backend, dif
             else:
                 client = ESClient(es_url)
                 client.wait_healthy(es_timeout)
+                client.check_dedicated()  # refuse a shared cluster before deleting anything
                 client.cleanup_own()
-                client.check_dedicated()
                 client.put_template(load_template(root))
                 try:
                     per_tier[tier] = run_cases(root, queries, cases_, runner=client.count_hits, tier="elastic")
@@ -128,7 +128,7 @@ def test_cmd(root, rule_id, junit_path, json_out, require_coverage, backend, dif
             results += per_tier[tier]
         if differential:
             results += diff_results(per_tier["sqlite"], per_tier["elastic"])
-    except (ConfigError, NotDedicated, OSError, ValueError) as e:
+    except (ConfigError, NotDedicated, BackendError, OSError, ValueError) as e:
         click.echo(f"error: {e}", err=True)
         sys.exit(2)
     except BackendUnavailable as e:

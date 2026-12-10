@@ -87,7 +87,10 @@ class ESClient:
             raise BackendError(f"{method} {path}: HTTP {e.code}: {detail}") from None
         except (urllib.error.URLError, OSError) as e:
             raise BackendUnavailable(f"{method} {path}: {e}") from None
-        return json.loads(raw) if raw else {}
+        try:
+            return json.loads(raw) if raw else {}
+        except ValueError:
+            raise BackendUnavailable(f"{method} {path}: response is not JSON") from None
 
     # ---- cluster checks ----
     def wait_healthy(self, timeout: float = 120.0, poll: float = 2.0) -> None:
@@ -153,8 +156,9 @@ class ESClient:
                 if res.get("errors"):
                     first = next((i for i in res.get("items", []) if "error" in next(iter(i.values()))), {})
                     raise BackendError(f"bulk load failed: {json.dumps(first)[:500]}")
-            res = self._req("POST", "/_query?format=json", {"query": esql})
-            return len(res.get("values", []))
+            # Count in the engine: ES|QL returns at most 1,000 rows by default.
+            res = self._req("POST", "/_query?format=json", {"query": esql + " | stats hits = count(*)"})
+            return int(res["values"][0][0]) if res.get("values") else 0
         finally:
             try:
                 self._req("DELETE", f"/{index}")

@@ -23,6 +23,9 @@ class Fake:
         self.fail_query = None
         self.calls = []
         self.docs = {}
+        self.fail_template = None
+        self.raw_health = None
+        self.last_query = None
 
 
 def serve(fake):
@@ -45,6 +48,12 @@ def serve(fake):
         def do_GET(self):
             fake.calls.append(("GET", self.path))
             if self.path.startswith("/_cluster/health"):
+                if fake.raw_health is not None:
+                    body = fake.raw_health.encode()
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    return self.wfile.write(body)
                 return self._send(200, {"status": fake.health})
             if self.path.startswith("/_cat/indices/forge-fixture-"):
                 return self._send(200, [{"index": i} for i in fake.indices if i.startswith("forge-fixture-")])
@@ -59,6 +68,8 @@ def serve(fake):
         def do_PUT(self):
             fake.calls.append(("PUT", self.path))
             self._body()
+            if self.path.startswith("/_index_template") and fake.fail_template:
+                return self._send(fake.fail_template, {"error": "bad template"})
             if not self.path.startswith("/_index_template"):
                 fake.indices.append(self.path.strip("/"))
             return self._send(200, {"acknowledged": True})
@@ -72,7 +83,8 @@ def serve(fake):
             if self.path.startswith("/_query"):
                 if fake.fail_query:
                     return self._send(fake.fail_query, {"error": "boom"})
-                return self._send(200, {"columns": [], "values": [[1]] * fake.hits})
+                fake.last_query = json.loads(body)["query"]
+                return self._send(200, {"columns": [{"name": "hits"}], "values": [[fake.hits]]})
             return self._send(404, {})
 
         def do_DELETE(self):
@@ -100,6 +112,7 @@ def test_count_hits_creates_loads_queries_and_deletes(es):  # AC-1
     fake.hits = 3
     c = ESClient(url)
     assert c.count_hits("from * | where x", [{"a": 1}, {"a": 2}]) == 3
+    assert fake.last_query.endswith("| stats hits = count(*)")  # counted in the engine (1,000-row default limit)
     methods = [m for m, p in fake.calls]
     assert methods == ["PUT", "POST", "POST", "DELETE"] and fake.indices == []
 
@@ -188,3 +201,24 @@ def test_esql_fields_and_mappings():  # missing fields are mapped so ES|QL doesn
     assert esql_fields(q) == {"Channel", "EventID", "ObjectName", "ProcessName", "Image"}
     m = field_mappings(esql_fields(q), load_template(REPO))
     assert "EventID" not in m and m["ObjectName"]["normalizer"] == "forge_lowercase"
+
+
+def test_non_json_response_is_unavailable(es):  # review: exit 3, not 2
+    fake, url = es
+    fake.raw_health = "<html>proxy error</html>"
+    with pytest.raises(BackendUnavailable, match="not JSON"):
+        ESClient(url)._req("GET", "/_cluster/health")
+
+
+def test_cli_dedicated_check_before_cleanup_and_backend_error_exit_2(es, tmp_path):  # review
+    fake, url = es
+    root = repo(tmp_path)
+    base = ["test", "--root", str(root), "--backend", "elastic", "--es-url", url, "--rule",
+            "56db707b-4b69-40be-84f8-599379dc4579"]
+    fake.indices += ["forge-fixture-9", "shared-data"]
+    assert CliRunner().invoke(main, base).exit_code == 2
+    assert "forge-fixture-9" in fake.indices  # nothing deleted on a shared cluster
+    fake.indices.remove("shared-data")
+    fake.fail_template = 400
+    res = CliRunner().invoke(main, base)
+    assert res.exit_code == 2 and "bad template" in res.output

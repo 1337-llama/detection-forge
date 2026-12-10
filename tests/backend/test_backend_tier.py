@@ -33,8 +33,8 @@ EVENT = {"EventID": 10, "Channel": "Microsoft-Windows-Sysmon/Operational",
 def client():
     c = ESClient(URL)
     c.wait_healthy(120)
-    c.cleanup_own()
     c.check_dedicated()
+    c.cleanup_own()
     c.put_template(load_template(REPO))
     yield c
     c.delete_template()
@@ -56,6 +56,7 @@ def esql(field, value):
     ("Image|startswith", "'c:\\WINDOWS'", 1),
     ("CommandLine|contains", "'sekurlsa::logonPASSWORDS'", 1),
     ("CommandLine|contains", "'tail-MARKER'", 1),          # value longer than 256 chars
+    ("Image", "'C:\\WINDOWS\\*\\lsass.EXE'", 1),         # inner wildcard -> like
     ("GrantedAccess", "'0x1410'", 1),
     ("Image|cased|endswith", "'\\LSASS.EXE'", 1),
     ("Image|cased|endswith", "'\\lsass.exe'", 0),
