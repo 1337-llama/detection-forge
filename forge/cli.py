@@ -137,5 +137,71 @@ def find_comment_cmd(comments) -> None:
         click.echo(cid)
 
 
+@main.group()
+def fixtures() -> None:
+    """Import and fetch fixtures (spec 004)."""
+
+
+@fixtures.command("import")
+@click.option("--source", type=click.Choice(["attack-data-xml"]), required=True)
+@click.argument("src", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--out", type=click.Path(dir_okay=False, path_type=Path), required=True)
+@click.option("--where", "wheres", multiple=True, help="Field=value or Field~substring (case-insensitive).")
+@click.option("--limit", type=int, default=None)
+@click.option("--origin", required=True, help="Dataset and file the events come from.")
+@click.option("--url", default=None)
+@click.option("--license", "license_id", required=True, help="SPDX license id of the source dataset.")
+@click.option("--benign-reason", default=None, help="Why these events are benign (baseline fixtures).")
+def fixtures_import(source, src, out, wheres, limit, origin, url, license_id, benign_reason) -> None:
+    """Import events from a public dataset file into a JSONL fixture plus sidecar."""
+    from .fixtures import FixtureError, Where, import_attack_data
+
+    if not out.name.endswith(".jsonl"):
+        click.echo("error: --out must end in .jsonl", err=True)
+        sys.exit(2)
+    try:
+        n = import_attack_data(src, out, [Where.parse(w) for w in wheres], limit, origin, url,
+                               license_id, benign_reason=benign_reason)
+    except FixtureError as e:
+        click.echo(f"error: {e}", err=True)
+        sys.exit(1)
+    click.echo(f"wrote {n} events to {out}")
+
+
+@fixtures.command("fetch")
+@click.option("--root", type=click.Path(file_okay=False, path_type=Path), default=Path("."))
+def fixtures_fetch(root) -> None:
+    """Download fetch-on-demand pointers into .cache/fixtures and verify hashes."""
+    from .fixtures import fetch_pointers
+
+    errors = fetch_pointers(root)
+    for e in errors:
+        click.echo(f"error: {e}", err=True)
+    sys.exit(1 if errors else 0)
+
+
+@main.group()
+def cases() -> None:
+    """Check test cases and fixtures (spec 004)."""
+
+
+@cases.command("check")
+@click.option("--root", type=click.Path(file_okay=False, path_type=Path), default=Path("."))
+@click.option("--require-coverage", is_flag=True, help="Fail on FR-005 coverage gaps.")
+def cases_check(root, require_coverage) -> None:
+    """Validate case files, fixtures, sidecars and FR-005 coverage."""
+    from .cases import check_integrity, coverage_gaps, load_cases
+
+    loaded, errors = load_cases(root)
+    errors += check_integrity(root, loaded)
+    gaps = coverage_gaps(root, loaded)
+    for e in errors:
+        click.echo(f"error: {e}")
+    for g in gaps:
+        click.echo(f"{'error' if require_coverage else 'warning'}: {g}")
+    click.echo(f"{len(loaded)} cases, {len(errors)} errors, {len(gaps)} coverage gaps")
+    sys.exit(1 if errors or (require_coverage and gaps) else 0)
+
+
 if __name__ == "__main__":
     main()

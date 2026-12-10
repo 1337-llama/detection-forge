@@ -4,7 +4,7 @@
 | Field | Value |
 |---|---|
 | Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
-| Version | 1.6 |
+| Version | 1.7 |
 | Last updated | 2026-12-09 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
@@ -14,6 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.7 | 2026-12-10 | §5.2: no project field-mapping pipeline (spec 004) |
 | 1.6 | 2026-12-10 | §15: specs 004–006 written |
 | 1.5 | 2026-12-09 | §5.3: case-insensitive matching requirement for specs 005/007 (PR #6 review) |
 | 1.4 | 2026-12-09 | §15: spec 004 owns the project field-mapping pipeline |
@@ -208,7 +209,7 @@ sequenceDiagram
 
 ### 5.2 Conversion (FR-002)
 - Backends: `pySigma-backend-elasticsearch` (`ESQLBackend` in `sigma.backends.elasticsearch`, 2.2.1), `pysigma-backend-splunk` (SPL), `pySigma-backend-sqlite` (fast tier).
-- Pipelines: `pysigma-pipeline-sysmon` and `pysigma-pipeline-windows` for log source routing, plus a project pipeline in `pipelines/forge_windows.yml` that maps to the native field names used by fixtures (ADR-0001).
+- Pipelines: `sysmon` then `windows-logsources` (from `pysigma-pipeline-sysmon` and `pysigma-pipeline-windows`) for log source routing. No project field-mapping pipeline is needed: fixtures keep native field names (ADR-0001), and those two pipelines produce exactly the `Channel` and `EventID` conditions that fixtures carry (spec 004 AC-9).
 - Conversion runs per rule × backend; output is cached by rule hash + pipeline hash so unchanged rules are not reconverted.
 - pySigma and the backends are LGPL; they are used as unmodified Python dependencies, which is compatible with this project's Apache-2.0 license.
 
