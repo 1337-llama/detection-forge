@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Ready |
+| Status | In progress |
 | Traces to | FR-017, FR-018, FR-007 (sabotage row), T-02, T-11, NFR-003, DESIGN.md §5.5, §5.6, §16, D-09, D-15, D-16, D-17 |
 | Milestone | M3 |
 | Depends on | Specs 001, 003, 004, 005, 008 |

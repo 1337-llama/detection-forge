@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "forge sabotage-check report (spec 009)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["base", "flagged", "rules", "repo_flags"],
+  "properties": {
+    "base": {"type": "string", "maxLength": 200},
+    "flagged": {"type": "boolean"},
+    "rules": {
+      "type": "array", "maxItems": 2000,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["rule_id", "file", "flags", "tp_cases"],
+        "properties": {
+          "rule_id": {"type": "string", "maxLength": 300},
+          "file": {"type": "string", "maxLength": 300},
+          "flags": {"type": "array", "minItems": 1, "items": {
+            "type": "object", "additionalProperties": false, "required": ["code", "message"],
+            "properties": {"code": {"type": "string", "pattern": "^SB0[0-9]{2}$"},
+                           "message": {"type": "string", "maxLength": 2000}}}},
+          "tp_cases": {"type": "array", "items": {"type": "string", "maxLength": 200}}
+        }
+      }
+    },
+    "repo_flags": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["code", "message", "paths"],
+        "properties": {
+          "code": {"type": "string", "pattern": "^SB0[0-9]{2}$"},
+          "message": {"type": "string", "maxLength": 2000},
+          "paths": {"type": "array", "items": {"type": "string", "maxLength": 300}}
+        }
+      }
+    }
+  }
+}

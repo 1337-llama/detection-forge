@@ -184,3 +184,27 @@ def test_coverage_bad_technique_id_fails_schema(tmp_path):
     s = summarize(SHA, None, None, None, _cov_dir(tmp_path, []))
     s["coverage"]["changes"] = [{"technique": "x; rm", "old": "none", "new": "tagged"}]
     assert load_artifact(write(tmp_path, s))[1] == "artifact does not match the summary schema"
+
+
+# --- spec 009 AC-8: sabotage section and comment row ---
+
+def test_sabotage_section_renders_flags_and_tp_cases(tmp_path):
+    rep = {"base": "main", "flagged": True,
+           "rules": [{"rule_id": "r1", "file": "rules/a.yml", "tp_cases": ["tp_one"],
+                      "flags": [{"code": "SB002", "message": "filter <script> changed"}]}],
+           "repo_flags": [{"code": "SB030", "message": "pipeline change", "paths": ["pipelines/forge.yml"]}]}
+    (tmp_path / "s.json").write_text(json.dumps(rep))
+    s = summarize(SHA, None, None, None, None, tmp_path / "s.json")
+    data, problem = load_artifact(write(tmp_path, s))
+    assert problem is None
+    body = render(data)
+    assert "| Sabotage check | ⚠️ flagged | 1 rule(s), 1 repository flag(s)" in body
+    assert "tp\\_one" in body and "SB030" in body and "<script>" not in body
+
+
+def test_sabotage_clean_and_missing(tmp_path):
+    (tmp_path / "s.json").write_text(json.dumps({"base": "m", "flagged": False, "rules": [], "repo_flags": []}))
+    assert "✅ clean" in render(summarize(SHA, None, None, None, None, tmp_path / "s.json"))
+    s = summarize(SHA, None, None, None, None, tmp_path / "missing.json")
+    assert s["sabotage"]["flagged"] and load_artifact(write(tmp_path, s))[1] is None
+    assert "report unavailable" in render(s)
