@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fetch-on-demand fixture pointer",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["url", "sha256", "license", "format"],
+  "properties": {
+    "url": {"type": "string", "pattern": "^(https|file)://"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "license": {"type": "string"},
+    "format": {"enum": ["jsonl"]},
+    "origin": {"type": "string"}
+  }
+}

@@ -1,0 +1,15 @@
+Detection Forge
+Copyright the Detection Forge maintainers. Licensed under the Apache License, Version 2.0.
+
+Test fixtures under fixtures/ and tests/benign/ contain excerpts of public datasets:
+
+- splunk/attack_data (https://github.com/splunk/attack_data), Apache License 2.0.
+  Each excerpt's exact source file, filters and hashes are in its .provenance.yml sidecar.
+
+Datasets with unclear redistribution terms are not committed. They are referenced as
+fetch-on-demand pointers in fixtures/pointers/ (ADR-0005):
+
+- OTRF Security-Datasets (https://github.com/OTRF/Security-Datasets): the LICENSE file
+  says MIT, but the README says GPL-3.0.
+
+The Sigma detection rule schema in forge/data/ is from SigmaHQ/sigma-specification (public domain).
