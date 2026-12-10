@@ -27,12 +27,13 @@ uv run forge lint                     # lint rules/ (exit 0 clean, 1 findings, 2
 uv run forge convert                  # ES|QL, SPL and SQLite queries into build/queries/
 uv run forge fixtures fetch           # fetch-on-demand fixtures into .cache/fixtures/
 uv run forge cases check              # validate test cases, fixtures and provenance
+uv run forge test --require-coverage  # run TP/TN cases in in-memory SQLite (fast tier)
 uv run pytest -q
 ```
 
 ## Next steps
-1. Build spec [001](specs/001-skeleton-lint/spec.md) (repo skeleton, rule conventions, `forge lint`) task by task.
-2. Write specs 002 and 003 to finish milestone M1 (see `DESIGN.md` §15).
+1. Spec [006](specs/006-seed-rules/spec.md): benign baseline, TP/TN fixtures and cases for the seed rules; it also turns on `--require-coverage` in CI.
+2. Specs 007 onward toward v0.1 (see `DESIGN.md` §15).
 
 ## Origin
 This project started in the maintainer's idea hub and moved here with its history. The shared workflow (`docs/WORKFLOW.md`), templates (`templates/`), and hard rules (`CLAUDE.md`) were copied over so this repo stands on its own.

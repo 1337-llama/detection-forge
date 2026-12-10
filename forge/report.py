@@ -34,7 +34,25 @@ def _read_json(path: Path | None):
         return None, f"invalid JSON in {path}: {e}"
 
 
-def summarize(commit: str, lint_json: Path | None, manifest: Path | None) -> dict:
+def _tests_section(tests_json: Path | None) -> dict:
+    data, err = _read_json(tests_json)
+    if err is None and not (isinstance(data, dict) and isinstance(data.get("results"), list)):
+        data, err = None, f"unexpected format in {tests_json}"
+    results = data["results"] if data else []
+    errors = [str(e)[:2000] for e in data.get("errors", [])][:5000] if data else []
+    limits = {"rule_id": 64, "case": 200, "kind": 40, "message": 2000}
+    keep = ("rule_id", "case", "kind", "status", "hits", "known_fp", "message")
+    failures = [{k: (r[k][:limits[k]] if k in limits else r[k]) for k in keep if k in r}
+                for r in results if r.get("status") != "pass" or r.get("known_fp")][:5000]
+    passed = sum(r.get("status") == "pass" for r in results)
+    return {"ok": err is None and not errors and passed == len(results), "error": err,
+            "passed": passed, "total": len(results),
+            "known_fp": sum(bool(r.get("known_fp")) for r in results),
+            "errors": errors, "failures": failures}
+
+
+def summarize(commit: str, lint_json: Path | None, manifest: Path | None,
+              tests_json: Path | None = None) -> dict:
     lint, lint_err = _read_json(lint_json)
     conv, conv_err = _read_json(manifest)
     findings = lint if isinstance(lint, list) else []
@@ -48,6 +66,7 @@ def summarize(commit: str, lint_json: Path | None, manifest: Path | None) -> dic
         "lint": {"ok": lint_err is None and not findings, "error": lint_err, "findings": findings},
         "convert": {"ok": conv_err is None and all(r["ok"] for r in results),
                     "error": conv_err, "results": results},
+        "tests": _tests_section(tests_json),
     }
 
 
@@ -94,7 +113,14 @@ def render(data: dict | None, problem: str | None = None) -> str:
               "| Check | Result | Details |", "|---|---|---|",
               f"| Lint | {_status(lint['ok'])} | {len(lint['findings'])} finding(s) |",
               f"| Convert | {_status(conv['ok'])} | "
-              f"{sum(r['ok'] for r in conv['results'])}/{len(conv['results'])} conversions |", ""]
+              f"{sum(r['ok'] for r in conv['results'])}/{len(conv['results'])} conversions |"]
+    tests = data.get("tests")
+    if tests is None:
+        lines.append("| Tests | ➖ not run | |")
+    else:
+        fp = f", {tests['known_fp']} known FP(s)" if tests["known_fp"] else ""
+        lines.append(f"| Tests | {_status(tests['ok'])} | {tests['passed']}/{tests['total']} cases{fp} |")
+    lines.append("")
     if lint.get("error"):
         lines.append(f"Lint error: {escape(lint['error'])}\n")
     if conv.get("error"):
@@ -104,16 +130,42 @@ def render(data: dict | None, problem: str | None = None) -> str:
         lines += [f"| {escape(f['file'])} | {escape(f['code'])} | {escape(f['path'])} | {escape(f['message'])} |"
                   for f in lint["findings"]]
         lines.append("")
+    if tests and tests.get("error"):
+        lines.append(f"Tests error: {escape(tests['error'])}\n")
+    if tests and tests.get("errors"):
+        lines += ["### Test errors", ""] + [f"- {escape(e)}" for e in tests["errors"]] + [""]
+    if tests and tests["failures"]:
+        lines += ["### Test results needing attention", "", "| Case | Status | Hits | Message |", "|---|---|---|---|"]
+        for t in tests["failures"]:
+            status = "known FP" if t.get("known_fp") and t["status"] == "pass" else t["status"]
+            hits = "" if t.get("hits") is None else t["hits"]
+            lines.append(f"| {escape(t['rule_id'])}::{escape(t['case'])} | {escape(status)} | {hits} "
+                         f"| {escape(t['message'])} |")
+        lines.append("")
     failed = [r for r in conv["results"] if not r["ok"]]
     if failed:
         lines += ["### Conversion failures", "", "| File | Target | Error |", "|---|---|---|"]
         lines += [f"| {escape(r['file'])} | {escape(r['target'])} | {escape(r.get('error', ''))} |" for r in failed]
         lines.append("")
-    body = "\n".join(lines) + "\n"
-    if len(body) > MAX_COMMENT_CHARS:
-        cut = body[: MAX_COMMENT_CHARS - 200].rsplit("\n", 1)[0]
-        body = cut + "\n\n_Truncated: see the CI artifact for the full results._\n"
-    return body
+    return _cap("\n".join(lines) + "\n")
+
+
+def _cap(body: str) -> str:
+    """Keep the comment under MAX_COMMENT_CHARS, cutting only between lines.
+
+    Every rendered line is a whole table row or paragraph (escape() removes
+    newlines), so a line boundary is a row boundary.
+    """
+    if len(body) <= MAX_COMMENT_CHARS:
+        return body
+    note = "\n_Truncated: see the CI artifact for the full results._\n"
+    kept, size = [], 0
+    for line in body.split("\n"):
+        if size + len(line) + 1 + len(note) > MAX_COMMENT_CHARS:
+            break
+        kept.append(line)
+        size += len(line) + 1
+    return "\n".join(kept) + "\n" + note
 
 
 # ---------- comment job helpers ----------

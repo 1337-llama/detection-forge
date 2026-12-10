@@ -33,6 +33,10 @@ jobs:
         id: convert
         continue-on-error: true
         run: uv run forge convert
+      - name: Test (fast tier)
+        id: test
+        continue-on-error: true
+        run: uv run forge test --junit build/junit.xml --json-out build/tests.json
       - name: Summarize
         if: always()
         env:
@@ -44,6 +48,13 @@ jobs:
           name: summary
           path: build/summary.json
           retention-days: 7
-      - name: Fail if lint or convert failed
-        if: steps.lint.outcome != 'success' || steps.convert.outcome != 'success'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: junit
+          path: build/junit.xml
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Fail if lint, convert or tests failed
+        if: steps.lint.outcome != 'success' || steps.convert.outcome != 'success' || steps.test.outcome != 'success'
         run: exit 1

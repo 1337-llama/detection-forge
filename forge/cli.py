@@ -79,17 +79,62 @@ def convert(paths, target, rule_id, root, config, no_cache) -> None:
     sys.exit(1 if failed else 0)
 
 
+@main.command("test")
+@click.option("--root", type=click.Path(file_okay=False, path_type=Path), default=Path("."))
+@click.option("--rule", "rule_id", default=None)
+@click.option("--junit", "junit_path", type=click.Path(dir_okay=False, path_type=Path), default=None)
+@click.option("--json-out", type=click.Path(dir_okay=False, path_type=Path), default=None,
+              help="Write results as JSON (used by forge summarize).")
+@click.option("--require-coverage", is_flag=True, help="Also fail on FR-005 coverage gaps.")
+def test_cmd(root, rule_id, junit_path, json_out, require_coverage) -> None:
+    """Run TP/TN cases in the fast tier (SQLite)."""
+    from dataclasses import asdict
+
+    from .cases import check_integrity, coverage_gaps
+    from .convert import ConfigError
+    from .junit import to_junit
+    from .testing import load, run_cases, sqlite_queries
+
+    cases_, errors = load(root, rule_id)
+    errors += check_integrity(root, cases_)
+    try:
+        queries = sqlite_queries(root, rule_id)
+    except ConfigError as e:
+        click.echo(f"error: {e}", err=True)
+        sys.exit(2)
+    results = run_cases(root, queries, cases_)
+    gaps = coverage_gaps(root, cases_) if require_coverage and not rule_id else []
+    for r in results:
+        if r.status != "pass" or r.known_fp:
+            tag = r.status.upper() + (" (known FP)" if r.known_fp else "")
+            click.echo(f"{tag}: {r.rule_id}::{r.case}: {r.message}")
+    for e in errors + gaps:
+        click.echo(f"ERROR: {e}")
+    if junit_path:
+        junit_path.parent.mkdir(parents=True, exist_ok=True)
+        junit_path.write_text(to_junit(results), encoding="utf-8")
+    if json_out:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        payload = {"results": [{k: v for k, v in asdict(r).items() if k != "seconds"} for r in results],
+                   "errors": errors + gaps}
+        json_out.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    passed = sum(r.status == "pass" for r in results)
+    click.echo(f"{passed}/{len(results)} cases passed")
+    sys.exit(1 if passed != len(results) or errors or gaps else 0)
+
+
 @main.command()
 @click.option("--commit", required=True, help="Commit SHA the results belong to.")
 @click.option("--lint-json", type=click.Path(path_type=Path), default=Path("build/lint.json"))
 @click.option("--manifest", type=click.Path(path_type=Path), default=Path("build/queries/manifest.json"))
+@click.option("--tests-json", type=click.Path(path_type=Path), default=Path("build/tests.json"))
 @click.option("--out", type=click.Path(path_type=Path), default=Path("build/summary.json"))
-def summarize(commit, lint_json, manifest, out) -> None:
+def summarize(commit, lint_json, manifest, tests_json, out) -> None:
     """Write build/summary.json from lint and convert results (spec 003)."""
     from .report import summarize as build
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(build(commit, lint_json, manifest), indent=2, sort_keys=True) + "\n")
+    out.write_text(json.dumps(build(commit, lint_json, manifest, tests_json), indent=2, sort_keys=True) + "\n")
     click.echo(f"wrote {out}")
 
 

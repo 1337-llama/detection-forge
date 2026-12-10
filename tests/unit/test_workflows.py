@@ -43,3 +43,16 @@ def test_comment_job_never_runs_pr_code():  # AC-4
     run_block = text.split("run: |", 1)[1]
     assert "${{" not in run_block
     assert "pull_requests" not in text
+
+
+def test_ci_runs_fast_tier_and_gates_on_it():  # spec 005 AC-7
+    steps = load("ci.yml")["jobs"]["checks"]["steps"]
+    test = next(s for s in steps if s.get("id") == "test")
+    assert "forge test --junit build/junit.xml --json-out build/tests.json" in test["run"]
+    gate = steps[-1]
+    assert "steps.test.outcome" in gate["if"]
+
+
+def test_comment_lookup_pages_through_all_comments():  # spec 005 AC-7
+    text = (WF / "comment.yml").read_text()
+    assert '-f page="$page"' in text and "per_page=100" in text and "jq -s" in text
