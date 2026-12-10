@@ -178,3 +178,13 @@ def test_sqlite_nocase_is_ascii_only():  # AC-2: documented tier difference, out
     q = "SELECT * FROM logs WHERE Image = 'é.exe'"
     assert run_query(q, [{"Image": "É.EXE"}]) == 0
     assert run_query("SELECT * FROM logs WHERE Image = 'e.exe'", [{"Image": "E.EXE"}]) == 1
+
+
+def test_esql_fields_and_mappings():  # missing fields are mapped so ES|QL doesn't reject the query
+    from forge.backend_es import esql_fields, field_mappings, load_template
+    q = ('from * metadata _id | where Channel=="security" and EventID==4663 and '
+         'ends_with(ObjectName, "\\\\x and y") and not coalesce((ProcessName=="a"), false) '
+         'and Image.cased rlike ".*(A).*"')
+    assert esql_fields(q) == {"Channel", "EventID", "ObjectName", "ProcessName", "Image"}
+    m = field_mappings(esql_fields(q), load_template(REPO))
+    assert "EventID" not in m and m["ObjectName"]["normalizer"] == "forge_lowercase"

@@ -9,7 +9,9 @@ original value. On that mapping:
 - `cased` values and `re` patterns are compared against `<field>.cased`, so they
   keep their case-sensitive meaning;
 - `re|i` can't be expressed (ES|QL regex has no inline `(?i)`), so it is a
-  conversion error.
+  conversion error;
+- `not X` becomes `not coalesce(X, false)`, so a negated condition on a missing
+  field matches, as in Sigma (and the fast tier's `NOT COALESCE(..., 0)`).
 """
 
 from __future__ import annotations
@@ -46,6 +48,14 @@ class ForgeESQLBackend(ESQLBackend):
     def convert_value_like(self, value: SigmaString) -> str:
         out = super().convert_value_like(value)
         return out if isinstance(value, SigmaCasedString) else out.lower()
+
+    def convert_condition_not(self, cond, state):
+        # Sigma: a condition on a missing field is false, so its negation is true.
+        # ES|QL `not null` is null (row dropped), so wrap the operand in coalesce.
+        out = super().convert_condition_not(cond, state)
+        if isinstance(out, str) and out.startswith("not "):
+            return f"not coalesce({out[4:]}, false)"
+        return out
 
     def convert_condition_field_eq_val_re(self, cond, state):
         if SigmaRegularExpressionFlag.IGNORECASE in (cond.value.flags or set()):

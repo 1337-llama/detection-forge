@@ -8,6 +8,7 @@ raises NotDedicated (exit 2), because the generated ES|QL reads `from *`.
 from __future__ import annotations
 
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -30,11 +31,44 @@ class BackendError(Exception):
     """A request was rejected (4xx), e.g. a query the engine can't parse."""
 
 
+_ESQL_WORDS = {"and", "or", "not", "like", "rlike", "in", "is", "null", "true", "false", "coalesce",
+               "ends_with", "starts_with", "cidr_match", "to_lower", "to_upper"}
+_STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
+_IDENT = re.compile(r"`((?:[^`]|``)+)`|([A-Za-z_@][A-Za-z0-9_.@]*)")
+
+
+def esql_fields(query: str) -> set[str]:
+    """Field names referenced in the WHERE part of a generated ES|QL query.
+
+    ES|QL rejects a query that names a column no index maps, so the runner maps
+    these fields up front: a field missing from the fixture is then null and
+    evaluates as no match, as Sigma requires (the fast tier does the same with
+    NULL columns).
+    """
+    where = query.split("| where ", 1)[1] if "| where " in query else ""
+    fields = set()
+    for m in _IDENT.finditer(_STRING.sub('""', where)):
+        name = m.group(1).replace("``", "`") if m.group(1) else m.group(2)
+        if m.group(2) and name.lower() in _ESQL_WORDS:
+            continue
+        fields.add(name[: -len(".cased")] if name.endswith(".cased") else name)
+    return fields
+
+
+def field_mappings(fields: set[str], template: dict) -> dict:
+    """Explicit mappings for referenced fields the template doesn't already define."""
+    props = template["template"]["mappings"].get("properties", {})
+    string = next(d["strings"]["mapping"] for d in template["template"]["mappings"]["dynamic_templates"]
+                  if "strings" in d)
+    return {f: string for f in sorted(fields) if f not in props and "." not in f}
+
+
 class ESClient:
     def __init__(self, url: str, timeout: float = 30.0):
         self.url = url.rstrip("/")
         self.timeout = timeout
         self._n = 0
+        self.template: dict | None = None
 
     def _req(self, method: str, path: str, body=None, ndjson: bool = False):
         data = None
@@ -97,12 +131,18 @@ class ESClient:
     # ---- per-case work ----
     def put_template(self, template: dict) -> None:
         self._req("PUT", f"/_index_template/{TEMPLATE_NAME}", template)
+        self.template = template
 
     def count_hits(self, esql: str, events: list[dict]) -> int:
         """Load events into a fresh index, run the query, delete the index."""
         self._n += 1
         index = f"{INDEX_PREFIX}{self._n}"
-        self._req("PUT", f"/{index}")
+        body = None
+        if self.template is not None:
+            props = field_mappings(esql_fields(esql), self.template)
+            if props:
+                body = {"mappings": {"properties": props}}
+        self._req("PUT", f"/{index}", body)
         try:
             if events:
                 lines = []

@@ -74,3 +74,14 @@ def test_non_ascii_difference_is_known(client):  # AC-2: documented difference, 
     assert client.count_hits(esql("Image|endswith", "'\\é.exe'"), [ev]) == 1
     sql = "SELECT * FROM logs WHERE Image LIKE '%\\é.exe' ESCAPE '!'"
     assert run_query(sql, [ev]) == 0  # SQLite NOCASE folds ASCII only
+
+
+def test_missing_field_is_no_match_and_negation_matches(client):  # same semantics as fast tier (spec 005 AC-2a)
+    pos = esql("Nonexistent", "'x'")
+    assert client.count_hits(pos, [EVENT]) == 0
+    rule = RULE.replace("condition: sel", "flt:\n        Nonexistent: 'x'\n    condition: sel and not flt")
+    from sigma.plugins import InstalledSigmaPlugins
+    p = InstalledSigmaPlugins.autodiscover().pipelines
+    q = ForgeESQLBackend(processing_pipeline=p["sysmon"]() + p["windows-logsources"]()).convert(
+        SigmaCollection.from_yaml(rule.format(field="Image|endswith", value="'\\lsass.exe'")))[0]
+    assert client.count_hits(q, [EVENT]) == 1, q

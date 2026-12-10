@@ -58,3 +58,9 @@ def test_numeric_eventid_stays_integer():
                         "logsource: {{product: windows, service: security}}")
     q = ForgeESQLBackend().convert(SigmaCollection.from_yaml(rule.format(field="EventID", value="4769")))[0]
     assert "EventID==4769" in q
+
+
+def test_not_wrapped_in_coalesce_for_missing_fields():
+    rule = RULE.replace("condition: sel", "flt:\n        User: 'x'\n    condition: sel and not flt")
+    q = ForgeESQLBackend().convert(SigmaCollection.from_yaml(rule.format(field="Image", value="'a'")))[0]
+    assert 'not coalesce(User=="x", false)' in q
