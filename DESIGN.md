@@ -4,7 +4,7 @@
 | Field | Value |
 |---|---|
 | Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
-| Version | 1.10 |
+| Version | 1.11 |
 | Last updated | 2026-12-10 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
@@ -14,6 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.11 | 2026-12-10 | §6.3, §8.2, §14, §15: spec 010 written; extraction is one tool-less call with code-side fetch (D-18), server-side refusal fallback (D-19), quote normalization (D-20), code-computed detectability and log-source vocabulary (D-21) |
 | 1.10 | 2026-12-10 | §5.5, §6.1, §14, §15: spec 009 written; author acknowledgement replaces the signed-commit solo path (D-15); gate runs base tooling (D-16); promotion requires coverage level 3 (D-17) |
 | 1.9 | 2026-12-10 | §5.4, §11, §14, §15: spec 008 written; coverage level rules (D-12), fast-tier results only (D-13), Pages publishing deferred (D-14) |
 | 1.8 | 2026-12-10 | §5.3, §15: spec 007 written; ADR-0006 (case-insensitive ES\|QL) proposed with spike results; §16: spec 009 must flag status moves to unsupported/deprecated |
@@ -307,7 +308,7 @@ Schema in `forge/schemas/test_case.schema.json`. `type` ∈ {`true_positive`, `t
   ]
 }
 ```
-Mechanical checks: each `evidence_quote` must appear in the normalized report text; each `attack` ID must exist in the pinned bundle; behaviors that fail are dropped and logged.
+Mechanical checks: each `evidence_quote` (15 to 500 characters) must appear in the normalized report text (NFKC, ASCII quotes and dashes, collapsed whitespace; D-20); each `attack` ID must exist in the pinned bundle; each log source must be in the vocabulary; behaviors that fail are dropped and logged in `dropped[]`. `detectable_with_current_sources` is computed by code from `pipelines/forge.yml`, not taken from the model (D-21). The output also records the served `model` and `prompt_version` (spec 010).
 
 ### 6.4 Agent trace record
 JSONL, one record per step: `run_id`, `step`, `model`, `input_tokens`, `output_tokens`, `cost_usd`, `tool_calls`, `outputs`, `errors`. Stored under `agent/traces/<run_id>.jsonl` and attached to the PR as a CI artifact link (NFR-005).
@@ -354,7 +355,7 @@ TTP extraction, gap planning, rule drafting, synthetic fixture drafting (always 
 
 ### 8.2 Model and framework (ADR-0004)
 - A fixed four-step pipeline on the plain Anthropic Python SDK with tool use, behind a small `ModelClient` interface so other providers can be added.
-- Default model: `claude-sonnet-5-5`, with the model ID recorded in every trace. Extraction uses structured outputs against the §6.3 JSON schema.
+- Default model: `claude-sonnet-5-5`, with the requested and served model IDs recorded in every trace. Extraction is one call with **no tools** and structured outputs (`output_config.format`) against the §6.3 JSON schema; the report is fetched by code before the call (D-18). Safety declines use the server-side fallback, and a final refusal ends the run (D-19).
 - Prompts live in `agent/prompts/` and are versioned; the eval report records the prompt version.
 - Few-shot context: up to 3 existing rules for the same log source, retrieved by technique and log source match (no vector store in v0.1).
 
@@ -462,6 +463,10 @@ Decisions D-01 to D-11 were approved by the maintainer with the design on 2026-1
 | D-15 | **On hold for the maintainer (spec 009 open question).** Proposed solo-maintainer gate path: an author `COMMENT` review on the head SHA starting `sabotage-check: acknowledged`, replacing the signed-commit path | Claude Code sessions commit as a separate verified account, so the signed-commit path never applied to their PRs and the maintainer could not unblock them; an explicit, head-bound acknowledgement is also stronger than implicit signing. Alternative: keep signed commits (rejected: implicit and unusable for session PRs); admin bypass of the ruleset (rejected: leaves no record in the gate) | — | 2026-12-10 |
 | D-16 | The sabotage gate runs the base commit's tooling against the PR tree | A PR must not be able to weaken the checker that judges it. Alternative: run the PR's own `forge` and rely on CODEOWNERS for `forge/` (rejected: a solo maintainer's own PR skips that review) | — | 2026-12-10 |
 | D-17 | Promotion (`test`/`stable`) requires spec 008 coverage level 3 for the rule, checked statelessly on every run from the same job's `tests.json` | One definition of "validated" for coverage and promotion; checking every run, not just transitions, needs no history and also catches a promoted rule that later loses its evidence. Alternative: check only the status transition in the diff (rejected: misses later regressions) | — | 2026-12-10 |
+| D-18 | Extraction is one model call with no tools; the report is fetched and stripped by code | The step that reads untrusted text gets no capability to act, so injection can only distort the extraction, which the mechanical checks and review catch. Alternative: give the model a `fetch_report` tool (rejected: the model would choose URLs while reading attacker text) | ADR-0004 | 2026-12-10 |
+| D-19 | Send `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`) and treat a final `refusal` as a failed run (exit 1, category in the trace) | Threat reports describe attacks, so safety declines are expected sometimes; the fallback keeps runs going and the trace shows which model served. Alternative: no fallback (rejected: silent capability loss on the reports that matter) | — | 2026-12-10 |
+| D-20 | Verbatim-quote check after NFKC, ASCII quotes and dashes, and whitespace collapse, case kept, 15–500 characters | Web layout changes whitespace and typography but not words; the length floor stops trivial quotes from passing. Alternative: fuzzy matching (rejected: lets paraphrased or invented evidence through) | — | 2026-12-10 |
+| D-21 | Log sources come from a fixed vocabulary (`windows/process_creation` style, from the Sigma logsource taxonomy categories the pipelines map) and detectability is computed by code | A planning input should not be the model's opinion; it is a lookup. Alternative: trust the model's boolean (rejected: unverifiable) | — | 2026-12-10 |
 
 ## 15. Spec backlog
 | Spec | Title | Traces to | Milestone |
@@ -475,7 +480,7 @@ Decisions D-01 to D-11 were approved by the maintainer with the design on 2026-1
 | 007 | Backend tier (Docker) + differential tests ([spec](specs/007-backend-tier/spec.md)) | FR-004, FR-019, NFR-006, NFR-007, ADR-0006 | M3 |
 | 008 | Coverage generator + diff ([spec](specs/008-coverage/spec.md)) | FR-006, NFR-002, D-12–D-14 | M3 |
 | 009 | Sabotage check + promotion check ([spec](specs/009-sabotage-promotion/spec.md)) | FR-017, FR-018, D-15–D-17 | M3 |
-| 010 | Agent: report ingestion + TTP extraction | FR-008, T-01, T-10 | M4 |
+| 010 | Agent: report ingestion + TTP extraction ([spec](specs/010-agent-extraction/spec.md)) | FR-008, T-01, T-10, D-18–D-21 | M4 |
 | 011 | Agent: planning + authoring loop | FR-009, FR-010, FR-012, NFR-004 | M4 |
 | 012 | Agent: PR/issue creation + traces | FR-011, NFR-005 | M4 |
 | 013 | Agent eval harness + benchmark set | FR-016 | M4 |
