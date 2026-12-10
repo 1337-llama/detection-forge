@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Proposed (becomes Accepted when the maintainer merges the spec 007 PR) |
+| Status | Accepted (2026-12-10, PR #12) |
 | Date | 2026-12-10 |
 | Design sections | DESIGN.md §5.3 (case sensitivity), §5.2 |
 | Requirements affected | FR-004, FR-019, NFR-002 |

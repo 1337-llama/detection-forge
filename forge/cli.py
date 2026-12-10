@@ -86,28 +86,60 @@ def convert(paths, target, rule_id, root, config, no_cache) -> None:
 @click.option("--json-out", type=click.Path(dir_okay=False, path_type=Path), default=None,
               help="Write results as JSON (used by forge summarize).")
 @click.option("--require-coverage", is_flag=True, help="Also fail on FR-005 coverage gaps.")
-def test_cmd(root, rule_id, junit_path, json_out, require_coverage) -> None:
-    """Run TP/TN cases in the fast tier (SQLite)."""
+@click.option("--backend", type=click.Choice(["sqlite", "elastic"]), default="sqlite",
+              help="Tier to run: sqlite (fast, default) or elastic (spec 007).")
+@click.option("--differential", is_flag=True, help="Run both tiers and fail on any disagreement (FR-019).")
+@click.option("--es-url", envvar="FORGE_ES_URL", default="http://localhost:9200", show_default=True)
+@click.option("--es-timeout", type=float, default=120.0, show_default=True,
+              help="Seconds to wait for cluster health.")
+def test_cmd(root, rule_id, junit_path, json_out, require_coverage, backend, differential, es_url,
+             es_timeout) -> None:
+    """Run TP/TN cases. Exit 0 pass, 1 failures, 2 configuration error, 3 backend unavailable."""
     from dataclasses import asdict
 
+    from .backend_es import BackendUnavailable, ESClient, NotDedicated, load_template
     from .cases import check_integrity, coverage_gaps
     from .convert import ConfigError
     from .junit import to_junit
-    from .testing import load, run_cases, sqlite_queries
+    from .testing import differential as diff_results
+    from .testing import load, run_cases, target_queries
 
     cases_, errors = load(root, rule_id)
     errors += check_integrity(root, cases_)
+    tiers = ["sqlite", "elastic"] if differential else [backend]
+    results = []
     try:
-        queries = sqlite_queries(root, rule_id)
-    except ConfigError as e:
+        per_tier = {}
+        for tier in tiers:
+            target = "sqlite" if tier == "sqlite" else "esql"
+            queries = target_queries(root, target, rule_id)
+            if tier == "sqlite":
+                per_tier[tier] = run_cases(root, queries, cases_)
+            else:
+                client = ESClient(es_url)
+                client.wait_healthy(es_timeout)
+                client.cleanup_own()
+                client.check_dedicated()
+                client.put_template(load_template(root))
+                try:
+                    per_tier[tier] = run_cases(root, queries, cases_, runner=client.count_hits, tier="elastic")
+                finally:
+                    client.delete_template()
+            results += per_tier[tier]
+        if differential:
+            results += diff_results(per_tier["sqlite"], per_tier["elastic"])
+    except (ConfigError, NotDedicated, OSError, ValueError) as e:
         click.echo(f"error: {e}", err=True)
         sys.exit(2)
-    results = run_cases(root, queries, cases_)
+    except BackendUnavailable as e:
+        click.echo(f"backend unavailable: {e}", err=True)
+        sys.exit(3)
     gaps = coverage_gaps(root, cases_) if require_coverage and not rule_id else []
     for r in results:
         if r.status != "pass" or r.known_fp:
             tag = r.status.upper() + (" (known FP)" if r.known_fp else "")
-            click.echo(f"{tag}: {r.rule_id}::{r.case}: {r.message}")
+            where = "" if r.tier == "sqlite" else f" [{r.tier}]"
+            click.echo(f"{tag}{where}: {r.rule_id}::{r.case}: {r.message}")
     for e in errors + gaps:
         click.echo(f"ERROR: {e}")
     if junit_path:

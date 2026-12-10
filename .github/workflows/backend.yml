@@ -1,0 +1,94 @@
+name: backend
+
+# Backend tier + differential test (spec 007, DESIGN.md D-08): nightly, on the
+# backend-test label, and on PRs that change pipelines/ or the backend code.
+# Runs PR code read-only with no secrets, like ci.yml.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'backend-test') }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          run=false
+          if [ "$EVENT" != "pull_request" ] || [ "$HAS_LABEL" = "true" ]; then
+            run=true
+          elif git diff --name-only "$BASE_SHA" "$HEAD_SHA" | grep -Eq '^(pipelines/|forge/esql\.py|forge/backend_es\.py|forge/testing\.py|docker-compose\.backend\.yml|\.github/workflows/backend\.yml)'; then
+            run=true
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  backend:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      elasticsearch:
+        image: elasticsearch:9.5.7
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: "false"
+          ES_JAVA_OPTS: -Xms1g -Xmx1g
+        ports: ["9200:9200"]
+        options: >-
+          --health-cmd "curl -fs localhost:9200/_cluster/health || exit 1"
+          --health-interval 10s --health-retries 30
+    env:
+      FORGE_ES_URL: http://localhost:9200
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - name: Operator semantics on Elasticsearch (AC-2)
+        run: uv run pytest -q tests/backend
+      - name: Differential test, run 1 (AC-3, AC-9)
+        id: run1
+        run: |
+          start=$(date +%s)
+          uv run forge test --differential --require-coverage --junit build/junit-1.xml
+          echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
+      - name: Differential test, run 2 (AC-8 determinism)
+        run: uv run forge test --differential --junit build/junit-2.xml
+      - name: Compare runs apart from timing (NFR-002)
+        run: |
+          sed -E 's/ time="[^"]*"//' build/junit-1.xml > build/a.xml
+          sed -E 's/ time="[^"]*"//' build/junit-2.xml > build/b.xml
+          diff -u build/a.xml build/b.xml
+      - name: Record run time (NFR-007)
+        env:
+          SECONDS_TAKEN: ${{ steps.run1.outputs.seconds }}
+        run: |
+          echo "Differential run took ${SECONDS_TAKEN}s (NFR-007 budget: 900s for 50 rules)" >> "$GITHUB_STEP_SUMMARY"
+          [ "$SECONDS_TAKEN" -lt 900 ]
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: backend-junit
+          path: build/junit-*.xml
+          if-no-files-found: ignore
+          retention-days: 7

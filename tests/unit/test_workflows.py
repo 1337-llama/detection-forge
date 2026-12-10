@@ -56,3 +56,24 @@ def test_ci_runs_fast_tier_and_gates_on_it():  # spec 005 AC-7
 def test_comment_lookup_pages_through_all_comments():  # spec 005 AC-7
     text = (WF / "comment.yml").read_text()
     assert '-f page="$page"' in text and "per_page=100" in text and "jq -s" in text
+
+
+def test_backend_workflow_triggers_and_permissions():  # spec 007 AC-7
+    b = load("backend.yml")
+    assert set(b["on"]) == {"schedule", "pull_request", "workflow_dispatch"}
+    assert "labeled" in b["on"]["pull_request"]["types"]
+    assert b["permissions"] == {"contents": "read"}
+    text = (WF / "backend.yml").read_text()
+    assert "secrets." not in text and "backend-test" in text and "^(pipelines/" in text
+    svc = b["jobs"]["backend"]["services"]["elasticsearch"]
+    assert re.fullmatch(r"elasticsearch:\d+\.\d+\.\d+", svc["image"])  # pinned version
+    run = " ".join(s.get("run", "") for s in b["jobs"]["backend"]["steps"])
+    assert "forge test --differential --require-coverage" in run and "diff -u" in run
+
+
+def test_compose_pins_image_and_binds_localhost():  # spec 007 AC-6
+    c = yaml.safe_load((WF.parents[1] / "docker-compose.backend.yml").read_text())
+    es = c["services"]["elasticsearch"]
+    assert re.fullmatch(r"elasticsearch:\d+\.\d+\.\d+", es["image"])
+    assert es["ports"] == ["127.0.0.1:9200:9200"]
+    assert es["environment"]["ES_JAVA_OPTS"] == "-Xms1g -Xmx1g"
