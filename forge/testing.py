@@ -54,10 +54,10 @@ def run_query(sql: str, events: list[dict]) -> int:
 
     con = sqlite3.connect(":memory:")
     try:
-        try:
-            register_sqlite_functions(con)
-        except TypeError:
-            pass
+        # Signatures pinned by pySigma-backend-sqlite in uv.lock: (connection).
+        # Never swallow errors here: an unregistered REGEXP or CIDR would make
+        # every |re or |cidr condition fail to run.
+        register_sqlite_functions(con)
         register_cidr(con)
         cols = sorted({k for e in events for k in e} | referenced_columns(sql))
         con.execute("CREATE TABLE logs (" + ", ".join(f"{_quote(c)} TEXT COLLATE NOCASE" for c in cols) + ")")

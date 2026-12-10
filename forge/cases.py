@@ -35,6 +35,7 @@ def _schema(name: str) -> jsonschema.Draft202012Validator:
 def load_cases(root: Path) -> tuple[list[Case], list[str]]:
     v = _schema("test_case.schema.json")
     cases, errors = [], []
+    seen: dict[tuple[str, str], str] = {}
     for f in sorted((root / CASES_DIR).glob("*.yml")):
         rel = f.relative_to(root).as_posix()
         try:
@@ -47,6 +48,12 @@ def load_cases(root: Path) -> tuple[list[Case], list[str]]:
             errors += [f"{rel}: {'/'.join(map(str, e.absolute_path)) or '(root)'}: {e.message}" for e in errs]
             continue
         for c in data["cases"]:
+            key = (str(data["rule"]), c["name"])
+            if key in seen:
+                errors.append(f"{rel}: duplicate case name '{c['name']}' for rule {key[0]} "
+                              f"(first in {seen[key]})")
+                continue
+            seen[key] = rel
             cases.append(Case(str(data["rule"]), c["name"], c["type"], c["fixture"],
                               c["expect"].get("min_hits"), c["expect"].get("max_hits"), rel))
     return cases, errors

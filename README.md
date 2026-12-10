@@ -32,7 +32,7 @@ uv run pytest -q
 ```
 
 ## Next steps
-1. Spec [006](specs/006-seed-rules/spec.md): benign baseline, TP/TN fixtures and cases for the seed rules (until it lands, `forge test --require-coverage` reports coverage gaps for the five seed rules).
+1. Spec [006](specs/006-seed-rules/spec.md): benign baseline, TP/TN fixtures and cases for the seed rules; it also turns on `--require-coverage` in CI.
 2. Specs 007 onward toward v0.1 (see `DESIGN.md` §15).
 
 ## Origin

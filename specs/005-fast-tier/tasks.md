@@ -5,4 +5,4 @@
 - [x] T3: `forge test` with `--rule`, `--junit`, `--require-coverage`; tests (AC-3, AC-4, AC-5)
 - [x] T4: Deterministic JUnit; double-run test (AC-8)
 - [x] T5: Summary `tests` section, comment pagination, row-boundary truncation; tests (AC-7)
-- [ ] T6: CI wiring and timing evidence (AC-7, AC-8)
+- [ ] T6: CI wiring and timing evidence (AC-7, AC-8). `forge test` runs in CI now; `--require-coverage` is switched on in the spec 006 PR, once every seed rule has cases.

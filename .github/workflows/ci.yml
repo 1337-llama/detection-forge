@@ -36,7 +36,7 @@ jobs:
       - name: Test (fast tier)
         id: test
         continue-on-error: true
-        run: uv run forge test --require-coverage --junit build/junit.xml --json-out build/tests.json
+        run: uv run forge test --junit build/junit.xml --json-out build/tests.json
       - name: Summarize
         if: always()
         env:

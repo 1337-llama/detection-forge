@@ -145,3 +145,70 @@ def test_deterministic_outputs(repo, tmp_path):  # AC-8
     run(repo, "--junit", str(a)); run(repo, "--junit", str(b))
     strip = lambda s: __import__("re").sub(r'time="[^"]*"', "", s)
     assert strip(a.read_text()) == strip(b.read_text())
+
+
+RE_RULE = """\
+title: Regex Test Rule
+id: 2c7e9a10-4b5d-4c6e-9f70-8a1b2c3d4e5f
+status: experimental
+description: Exercises the re modifier end to end.
+author: detection-forge
+date: 2026-12-10
+tags:
+    - attack.t1003.001
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection:
+        CommandLine|re: 'sekurlsa::[a-z]+'
+    condition: selection
+level: high
+"""
+
+CIDR_RULE = """\
+title: CIDR Test Rule
+id: 3d8f0b21-5c6e-4d7f-a081-9b2c3d4e5f60
+status: experimental
+description: Exercises the cidr modifier end to end.
+author: detection-forge
+date: 2026-12-10
+tags:
+    - attack.t1003.001
+logsource:
+    category: network_connection
+    product: windows
+detection:
+    selection:
+        DestinationIp|cidr: '198.51.100.0/24'
+    condition: selection
+level: high
+"""
+
+
+@pytest.mark.parametrize("rule,rid,eid,hit,miss", [
+    (RE_RULE, "2c7e9a10-4b5d-4c6e-9f70-8a1b2c3d4e5f", 1,
+     {"CommandLine": "tool.exe sekurlsa::logonpasswords"}, {"CommandLine": "tool.exe sekurlsa::"}),
+    (CIDR_RULE, "3d8f0b21-5c6e-4d7f-a081-9b2c3d4e5f60", 3,
+     {"DestinationIp": "198.51.100.25"}, {"DestinationIp": "203.0.113.25"}),
+])
+def test_re_and_cidr_rules_end_to_end(tmp_path, rule, rid, eid, hit, miss):  # review: REGEXP/CIDR registered
+    (tmp_path / "pipelines").mkdir()
+    shutil.copy(REPO / "pipelines/forge.yml", tmp_path / "pipelines/forge.yml")
+    write_rule(tmp_path, "rules/windows/credential_access/r.yml", rule)
+    fixture(tmp_path, "fixtures/synthetic/tp.jsonl", [ev(EventID=eid, **hit)])
+    fixture(tmp_path, "tests/benign/bg.jsonl", [ev(EventID=eid, **miss)], benign=True)
+    write_rule(tmp_path, "tests/cases/r.yml", yaml.safe_dump({"rule": rid, "cases": [
+        TP, TN, {**TN, "name": "tp-as-tn", "fixture": "fixtures/synthetic/tp.jsonl"}]}))
+    r = run(tmp_path)
+    assert r.exit_code == 1, r.output  # only the deliberately wrong case fails
+    assert "FAIL" in r.output and "tp-as-tn" in r.output and "2/3 cases passed" in r.output
+    assert "ERROR" not in r.output
+
+
+def test_duplicate_case_names_rejected(repo):  # review nit
+    fixture(repo, "fixtures/synthetic/tp.jsonl",
+            [ev(SourceImage="C:\\Tools\\x.exe", TargetImage="C:\\Windows\\System32\\lsass.exe", GrantedAccess="0x1010")])
+    cases(repo, TP, {**TP})
+    r = CliRunner().invoke(main, ["cases", "check", "--root", str(repo)])
+    assert r.exit_code != 0 and "duplicate case name 'tp'" in r.output
