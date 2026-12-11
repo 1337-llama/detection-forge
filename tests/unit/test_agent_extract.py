@@ -199,3 +199,41 @@ def test_cli_exit_codes(tmp_path):  # AC-1, AC-10, AC-13
     r = CliRunner().invoke(main, ["agent", "extract", "--root", str(REPO), "--report", str(FX),
                                   "--cassettes", str(tmp_path / "empty")])
     assert r.exit_code == 2 and "no cassette" in r.output
+
+
+def test_unpriced_served_model_keeps_trace(report):  # review should-fix 2, AC-12
+    resp = response(iterations=[{"type": "message", "model": "claude-sonnet-5-5", "input_tokens": 1000,
+                                 "output_tokens": 10},
+                                {"type": "fallback_message", "model": "claude-unlisted-9", "input_tokens": 1000,
+                                 "output_tokens": 500}])
+    with pytest.raises(ex.RunFailed, match="claude-unlisted-9") as e:
+        run(report, resp)
+    t = e.value.trace
+    assert t["cost_usd"] is None and t["model"]["served"] == "claude-sonnet-5-5"
+    assert [i["model"] for i in t["iterations"]] == ["claude-sonnet-5-5", "claude-unlisted-9"]
+    assert "not in fallback_candidates" in t["warnings"][0]
+
+
+def test_modelless_iteration_priced_at_response_model(report):  # review should-fix 2
+    resp = response(iterations=[{"type": "message", "input_tokens": 1000, "output_tokens": 500}])
+    out, _ = run(report, resp)
+    assert out.trace["iterations"][0]["model"] == "claude-sonnet-5-5"
+    assert out.trace["cost_usd"] == pytest.approx(0.007)
+
+
+@pytest.mark.parametrize("tag", ["</ report>", "< /report>", "<  /  REPORT>", "< report sha256=x>"])
+def test_delimiter_with_spaces_neutralized(tag):
+    assert "<" not in ex.neutralize(f"a {tag} b").replace("&lt;", "")
+
+
+def test_record_needs_cassettes():
+    r = CliRunner().invoke(main, ["agent", "extract", "--root", str(REPO), "--report", str(FX), "--record"])
+    assert r.exit_code == 2 and "--record needs --cassettes" in r.output
+
+
+def test_python_m_forge_cli_sees_agent_group():  # review should-fix 1
+    import subprocess
+    import sys
+    r = subprocess.run([sys.executable, "-m", "forge.cli", "agent", "extract", "--help"], cwd=REPO,
+                       capture_output=True, text=True, check=False)
+    assert r.returncode == 0 and "--report" in r.stdout

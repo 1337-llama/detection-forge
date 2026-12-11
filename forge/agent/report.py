@@ -12,6 +12,7 @@ import ipaddress
 import re
 import socket
 import ssl
+import time
 import unicodedata
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,6 +23,7 @@ from urllib.parse import urljoin, urlsplit
 MAX_BYTES = 200 * 1024
 MAX_REDIRECTS = 5
 TIMEOUT = 30.0
+FETCH_DEADLINE = 60.0  # whole fetch, all hops; one socket wait can overrun it by up to TIMEOUT
 ALLOWED_TYPES = ("text/html", "text/plain")
 _SKIP = {"script", "style", "noscript", "template", "iframe", "object"}
 _BLOCK = {"p", "br", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "blockquote", "section",
@@ -124,8 +126,12 @@ def from_file(path: Path) -> Report:
 
 def _check_address(ip: str) -> None:
     a = ipaddress.ip_address(ip)
-    if isinstance(a, ipaddress.IPv6Address) and a.ipv4_mapped:
-        a = a.ipv4_mapped
+    if isinstance(a, ipaddress.IPv6Address):
+        embedded = [a.ipv4_mapped, a.sixtofour, *(a.teredo or ())]
+        for v4 in (e for e in embedded if e is not None):
+            _check_address(str(v4))
+        if a.ipv4_mapped:
+            a = a.ipv4_mapped
     bad = (a.is_private or a.is_loopback or a.is_link_local or a.is_multicast or a.is_reserved
            or a.is_unspecified or not a.is_global)
     if bad:
@@ -168,10 +174,34 @@ def _open(url: str, ip: str):
     return conn.getresponse()
 
 
-def fetch(url: str, resolver=resolve, opener=_open) -> Report:
-    """AC-1: https only, address checked on every hop, type before body, streamed cap."""
+def _read_capped(resp, deadline: float, clock) -> bytes:
+    chunks, size = [], 0
+    reader = getattr(resp, "read1", resp.read)
+    while size <= MAX_BYTES:
+        if clock() > deadline:
+            raise ReportError(f"fetch took longer than {FETCH_DEADLINE:.0f} s")
+        chunk = reader(min(65536, MAX_BYTES + 1 - size))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        size += len(chunk)
+    return b"".join(chunks)
+
+
+def fetch(url: str, resolver=resolve, opener=_open, clock=time.monotonic) -> Report:
+    """AC-1: https only, address checked on every hop, type before body, streamed cap, overall deadline."""
+    try:
+        return _fetch(url, resolver, opener, clock)
+    except (http.client.HTTPException, OSError, LookupError) as e:
+        raise ReportError(f"fetch failed: {type(e).__name__}: {e}") from e
+
+
+def _fetch(url: str, resolver, opener, clock) -> Report:
+    deadline = clock() + FETCH_DEADLINE
     current = url
     for _ in range(MAX_REDIRECTS + 1):
+        if clock() > deadline:
+            raise ReportError(f"fetch took longer than {FETCH_DEADLINE:.0f} s")
         parts = urlsplit(current)
         if parts.scheme != "https" or not parts.hostname:
             raise ReportError(f"only https URLs are allowed: {current}")
@@ -190,12 +220,17 @@ def fetch(url: str, resolver=resolve, opener=_open) -> Report:
         if ctype not in ALLOWED_TYPES:
             resp.close()
             raise ReportError(f"content type {ctype or 'missing'} is not allowed (text/html or text/plain)")
-        body = resp.read(MAX_BYTES + 1)
-        resp.close()
+        try:
+            body = _read_capped(resp, deadline, clock)
+        finally:
+            resp.close()
         if len(body) > MAX_BYTES:
             raise ReportError(f"report is over {MAX_BYTES} bytes")
         charset = re.search(r"charset=([\w-]+)", resp.getheader("Content-Type") or "", re.IGNORECASE)
-        raw = body.decode(charset.group(1) if charset else "utf-8", errors="replace")
+        try:
+            raw = body.decode(charset.group(1) if charset else "utf-8", errors="replace")
+        except LookupError as e:
+            raise ReportError(f"unknown charset {charset.group(1)}") from e
         return from_text(raw, parts.hostname, url, ctype == "text/html")
     raise ReportError(f"more than {MAX_REDIRECTS} redirects")
 

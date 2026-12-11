@@ -57,7 +57,13 @@ def lint(paths: tuple[Path, ...], fmt: str, root: Path, attack_lock: Path) -> No
 @click.option("--no-cache", is_flag=True, help="Ignore cached conversions.")
 def convert(paths, target, rule_id, root, config, no_cache) -> None:
     """Convert rules with every configured backend (default: rules/)."""
-    from .convert import CONFIG_PATH, ConfigError, convert_all, load_config, write_outputs
+    from .convert import (
+        CONFIG_PATH,
+        ConfigError,
+        convert_all,
+        load_config,
+        write_outputs,
+    )
 
     try:
         targets = load_config(config or root / CONFIG_PATH)
@@ -97,7 +103,13 @@ def test_cmd(root, rule_id, junit_path, json_out, require_coverage, backend, dif
     """Run TP/TN cases. Exit 0 pass, 1 failures, 2 configuration error, 3 backend unavailable."""
     from dataclasses import asdict
 
-    from .backend_es import BackendError, BackendUnavailable, ESClient, NotDedicated, load_template
+    from .backend_es import (
+        BackendError,
+        BackendUnavailable,
+        ESClient,
+        NotDedicated,
+        load_template,
+    )
     from .cases import check_integrity, coverage_gaps
     from .convert import ConfigError
     from .junit import to_junit
@@ -285,10 +297,6 @@ def cases_check(root, require_coverage) -> None:
     sys.exit(1 if errors or (require_coverage and gaps) else 0)
 
 
-if __name__ == "__main__":
-    main()
-
-
 @main.group()
 def agent() -> None:
     """Agent pipeline (ADR-0004). Model output is a proposal; CI decides pass/fail."""
@@ -310,9 +318,16 @@ def agent_extract(report_spec, out, root, model, effort, budget, cassettes, reco
     """Extract behaviors from a threat report (spec 010). Exit 0 kept >= 1, 1 none or failed run,
     2 refused input or configuration, 3 API unavailable."""
     from .agent import extract as ex
-    from .agent.model import AnthropicClient, CassetteClient, CassetteMissing, ModelError
+    from .agent.model import (
+        AnthropicClient,
+        CassetteClient,
+        CassetteMissing,
+        ModelError,
+    )
     from .agent.report import ReportError, load
 
+    if record and cassettes is None:
+        raise click.UsageError("--record needs --cassettes")
     try:
         active = load_techniques(AttackLock.load(attack_lock), root)
         report = load(report_spec)
@@ -337,3 +352,7 @@ def agent_extract(report_spec, out, root, model, effort, budget, cassettes, reco
     e = outcome.extraction
     click.echo(f"extract: {e['kept']} kept, {len(e['dropped'])} dropped ({e['model']}); wrote {out}")
     sys.exit(0 if e["kept"] else 1)
+
+
+if __name__ == "__main__":
+    main()

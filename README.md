@@ -77,6 +77,8 @@ uv run forge agent extract --report report.html --budget 0.50 --cassettes tests/
 
 Exit codes: 0 at least one behavior kept, 1 none kept (or a refusal or `max_tokens` stop, with the trace written to `agent/traces/`), 2 input or configuration error, 3 model API error. URLs must be https, resolve to public addresses, and stay under 200 KB. CI runs from cassettes only and never calls the API.
 
+Recording cassettes (maintainer, needs an API key): `uv run forge agent extract --report tests/agent/fixtures/example_corp_report.html --cassettes tests/agent/cassettes --record`. The cassette key hashes the whole request, including the log-source vocabulary read from the installed pySigma pipelines, so a pipeline or prompt change invalidates every cassette and replay fails closed until they're recorded again. When recording, confirm that the token-counting endpoint accepts `output_config`; a 400 there shows up as exit 3.
+
 ## Next steps
 1. Spec 008 onward toward v0.1: coverage layers, sabotage check, authoring agent, eval (see `DESIGN.md` §15).
 

@@ -21,7 +21,7 @@ PROMPT_VERSION = "extract_v1"
 DEFAULT_MODEL = "claude-sonnet-5-5"
 MAX_TOKENS = 16000
 QUOTE_MIN, QUOTE_MAX = 15, 500
-_DELIM = re.compile(r"<(/?report)", re.IGNORECASE)
+_DELIM = re.compile(r"<(\s*/?\s*report)", re.IGNORECASE)
 
 
 class ExtractError(Exception):
@@ -115,19 +115,24 @@ def worst_case_cost(prices: dict, model: str, input_tokens: int) -> float:
 
 def iterations(resp: dict) -> list[dict]:
     usage = resp.get("usage") or {}
-    its = [i for i in usage.get("iterations") or [] if isinstance(i, dict) and i.get("model")]
+    its = [dict(i, model=i.get("model") or resp.get("model")) for i in usage.get("iterations") or []
+           if isinstance(i, dict)]
     if its:
         return its
     return [{"model": resp.get("model"), "input_tokens": usage.get("input_tokens", 0),
              "output_tokens": usage.get("output_tokens", 0)}]
 
 
-def response_cost(prices: dict, resp: dict) -> float:
-    total = 0.0
+def response_cost(prices: dict, resp: dict) -> tuple[float | None, list[str]]:
+    """Cost summed per iteration; (None, unpriced models) if any iteration model has no price."""
+    total, unpriced = 0.0, []
     for it in iterations(resp):
-        p = price(prices, it["model"])
+        p = prices["models"].get(it["model"])
+        if p is None:
+            unpriced.append(str(it["model"]))
+            continue
         total += (it.get("input_tokens", 0) * p["input"] + it.get("output_tokens", 0) * p["output"]) / 1_000_000
-    return round(total, 6)
+    return (None, sorted(set(unpriced))) if unpriced else (round(total, 6), [])
 
 
 def first_text(resp: dict) -> str | None:
@@ -142,7 +147,7 @@ def check_behaviors(raw: list, report: Report, active: frozenset[str] | set[str]
     kept, dropped = [], []
     for i, b in enumerate(raw):
         quote = normalize(str(b.get("evidence_quote", "")))
-        quote = re.sub(r"&lt;(/?report)", r"<\1", quote, flags=re.IGNORECASE)
+        quote = re.sub(r"&lt;(\s*/?\s*report)", r"<\1", quote, flags=re.IGNORECASE)
         ids = [str(t).upper() for t in b.get("attack") or []]
         conf = b.get("confidence")
         sources = [str(s) for s in b.get("log_sources") or []]
@@ -188,7 +193,15 @@ def run(report: Report, client: ModelClient, root: Path, active: frozenset[str] 
                             "output_tokens": i.get("output_tokens", 0)} for i in its]
     trace["input_tokens"] = sum(i.get("input_tokens", 0) for i in its)
     trace["output_tokens"] = sum(i.get("output_tokens", 0) for i in its)
-    trace["cost_usd"] = response_cost(prices, resp)
+    trace["cost_usd"], unpriced = response_cost(prices, resp)
+    expected = {model, *prices.get("fallback_candidates", {}).get(model, [])}
+    unexpected = sorted({str(i["model"]) for i in its} - expected)
+    if unexpected:
+        trace["warnings"] = [(f"served model(s) {', '.join(unexpected)} not in fallback_candidates for {model}; "
+                              "budget bound may not hold")]
+    if unpriced:
+        trace["errors"].append(f"served model(s) {', '.join(unpriced)} not in agent/prices.json; cost unknown")
+        raise RunFailed(trace["errors"][-1], trace)
     stop = resp.get("stop_reason")
     if stop == "refusal":
         cat = (resp.get("stop_details") or {}).get("category")
