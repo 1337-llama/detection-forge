@@ -67,6 +67,16 @@ Dropped or retired:
 
 Known limits: 7 of the 15 rules have a TP only on the capture they were written against, because attack_data has only one usable capture for those techniques. Two rules have vacuous TN cases (see [TRIAGE.md](tests/benign/TRIAGE.md)). Spec 016 mutation tests are the planned check against overfitting.
 
+## Report extraction (spec 010)
+`forge agent extract` reads a threat report and makes one model call with no tools. Code then keeps only behaviors whose evidence quote appears in the report and whose ATT&CK IDs are active in the pinned bundle. The output is a proposal for later steps, never a rule.
+
+```bash
+uv run forge agent extract --report report.html            # or an https URL
+uv run forge agent extract --report report.html --budget 0.50 --cassettes tests/agent/cassettes
+```
+
+Exit codes: 0 at least one behavior kept, 1 none kept (or a refusal or `max_tokens` stop, with the trace written to `agent/traces/`), 2 input or configuration error, 3 model API error. URLs must be https, resolve to public addresses, and stay under 200 KB. CI runs from cassettes only and never calls the API.
+
 ## Next steps
 1. Spec 008 onward toward v0.1: coverage layers, sabotage check, authoring agent, eval (see `DESIGN.md` §15).
 

@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Extraction output (DESIGN.md \u00a76.3, spec 010)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "report",
+    "model",
+    "prompt_version",
+    "behaviors",
+    "dropped",
+    "kept"
+  ],
+  "properties": {
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "url",
+        "retrieved_at",
+        "sha256"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retrieved_at": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "model": {
+      "type": "string"
+    },
+    "prompt_version": {
+      "type": "string"
+    },
+    "kept": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "behaviors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "summary",
+          "attack",
+          "evidence_quote",
+          "log_sources",
+          "detectable_with_current_sources",
+          "confidence"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "attack": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^T[0-9]{4}(\\.[0-9]{3})?$"
+            }
+          },
+          "evidence_quote": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 500
+          },
+          "log_sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "detectable_with_current_sources": {
+            "type": "boolean"
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "dropped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "index",
+          "check",
+          "detail"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer"
+          },
+          "check": {
+            "enum": [
+              "quote_length",
+              "quote_not_found",
+              "attack_id",
+              "confidence",
+              "log_source"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

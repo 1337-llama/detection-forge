@@ -1,0 +1,50 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "behaviors"
+  ],
+  "properties": {
+    "behaviors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "summary",
+          "attack",
+          "evidence_quote",
+          "log_sources",
+          "detectable_with_current_sources",
+          "confidence"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "attack": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence_quote": {
+            "type": "string"
+          },
+          "log_sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "detectable_with_current_sources": {
+            "type": "boolean"
+          },
+          "confidence": {
+            "type": "number"
+          }
+        }
+      }
+    }
+  }
+}
