@@ -21,8 +21,9 @@
 | `forge/schemas/sabotage.schema.json`, `summary.schema.json`, `forge/report.py` | New/Changed | Report format, summary section, comment row |
 | `.github/workflows/ci.yml` | Changed | `sabotage-gate` job; lint after tests |
 | `.github/forge-bots.txt` | New | Bot logins that never count as reviewers |
+| `.github/forge-signers.txt` | New | `login fingerprint` pairs for keys that may sign an acknowledgement commit; the maintainer fills it in |
 | `tests/unit/test_sabotage.py`, `test_gate.py`, `test_promotion.py` | New | Table tests (AC-5, AC-9, AC-12) |
-| `CLAUDE.md` | Changed | AI sessions never acknowledge or approve a flagged PR |
+| `CLAUDE.md` | Changed | AI sessions never create an acknowledgement commit, approve a flagged PR, or edit the signer list |
 
 ## Test approach
 | Acceptance criterion | Test type | Location |
@@ -31,7 +32,7 @@
 | AC-3 | Temporary git repo: delete a TP case, delete a TN case, swap a TN fixture, raise `max_hits`, edit a fixture, edit `tests/benign/TRIAGE.md`, add a `public-dataset` sidecar, edit `pipelines/forge.yml` and `uv.lock` (SB030) | `test_sabotage.py` |
 | AC-4 | Schema validation, exit codes, byte-identical reruns | `test_sabotage.py` |
 | AC-6 | Workflow test: triggers, permissions, two checkouts, base tooling path | `test_workflows.py` |
-| AC-7, AC-9 | Recorded reviews API responses, two pages, dismissed and superseded reviews | `test_gate.py` |
+| AC-7, AC-9 | Recorded reviews and commits API responses: two pages, dismissed and superseded reviews, unsigned, `web-flow`-signed, other-user, non-empty and non-head acknowledgement commits | `test_gate.py` |
 | AC-8 | Summary and render tests | `test_report.py` |
 | AC-10–AC-12 | Table tests on a temporary tree | `test_promotion.py` |
 

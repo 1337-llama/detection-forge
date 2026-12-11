@@ -1,0 +1,92 @@
+{
+  "description": "Levels: 1 tagged, 2 tested (passing TP, no failing case), 3 validated (passing TP on lab or public-dataset telemetry). See DESIGN.md D-12.",
+  "domain": "enterprise-attack",
+  "gradient": {
+    "colors": [
+      "#ffffff",
+      "#fde68a",
+      "#93c5fd",
+      "#16a34a"
+    ],
+    "maxValue": 3,
+    "minValue": 0
+  },
+  "hideDisabled": false,
+  "layout": {
+    "layout": "side",
+    "showID": true,
+    "showName": true
+  },
+  "legendItems": [
+    {
+      "color": "#fde68a",
+      "label": "1: tagged"
+    },
+    {
+      "color": "#93c5fd",
+      "label": "2: tested"
+    },
+    {
+      "color": "#16a34a",
+      "label": "3: validated"
+    }
+  ],
+  "name": "Detection Forge coverage",
+  "sorting": 3,
+  "techniques": [
+    {
+      "comment": "Rules: Rule a",
+      "metadata": [
+        {
+          "name": "rule",
+          "value": "a (experimental, validated)"
+        }
+      ],
+      "score": 3,
+      "showSubtechniques": true,
+      "techniqueID": "T1003"
+    },
+    {
+      "comment": "Rules: Rule a",
+      "metadata": [
+        {
+          "name": "rule",
+          "value": "a (experimental, validated)"
+        }
+      ],
+      "score": 3,
+      "techniqueID": "T1003.001"
+    },
+    {
+      "showSubtechniques": true,
+      "techniqueID": "T1558"
+    },
+    {
+      "comment": "Rules: Rule b",
+      "metadata": [
+        {
+          "name": "rule",
+          "value": "b (experimental, tested)"
+        }
+      ],
+      "score": 2,
+      "techniqueID": "T1558.003"
+    },
+    {
+      "comment": "Rules: Rule c",
+      "metadata": [
+        {
+          "name": "rule",
+          "value": "c (experimental, tagged)"
+        }
+      ],
+      "score": 1,
+      "techniqueID": "T1649"
+    }
+  ],
+  "versions": {
+    "attack": "20",
+    "layer": "4.5",
+    "navigator": "5.3.2"
+  }
+}
