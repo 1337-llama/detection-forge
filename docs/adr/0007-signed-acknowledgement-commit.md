@@ -31,7 +31,8 @@ The maintainer chose this on 2026-12-10, from a decision card that recommended i
 
 ## Consequences
 - The maintainer sets up SSH or GPG commit signing locally and adds `<login> <fingerprint>` to `.github/forge-signers.txt` in a normal PR. Until then, path (b) can't pass, and a flagged maintainer PR needs another reviewer's approval.
+- Bootstrap: the first `forge-signers.txt` entry must merge before the ruleset makes the gate required, because that PR can pass neither path. A lost key needs a one-off admin bypass recorded in the PR; rotation with a working old key needs none.
 - Edits to `forge-signers.txt`, `forge-bots.txt` and `CODEOWNERS` are flagged (`SB030`) and judged by the base copy, so a PR can't list a key for itself.
-- Spec 009 T1 must confirm, with one web-created and one locally signed commit, how `web-flow` commits appear and how to read the signing key from the commits API. If the fingerprint can't be read from `verification.signature`, the gate falls back to the user's registered signing keys that are also listed.
+- Spec 009 T1 must confirm, with one web-created and one locally signed commit, how `web-flow` commits appear and how to read the signing key from the commits API. If the fingerprint can't be read from `verification.signature`, the fallback passes only when every signing key registered on the login is listed, and otherwise fails closed.
 - CLAUDE.md forbids sessions from creating, signing or pushing an acknowledgement commit, approving a flagged PR, or editing the signer list. Unlike option A, the gate doesn't depend on that rule.
 - Revisit when a second maintainer joins, since a normal approval then covers every PR.

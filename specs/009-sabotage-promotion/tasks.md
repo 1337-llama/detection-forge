@@ -7,4 +7,4 @@
 - [ ] T5: `forge/gate.py` and `forge sabotage-gate`: approval path and signed acknowledgement commit path (D-15); `.github/forge-signers.txt`; recorded-response tests (AC-7, AC-9)
 - [ ] T6: `sabotage-gate` job in `ci.yml` with base tooling; summary section and comment row; workflow tests (AC-6, AC-8)
 - [ ] T7: `DF050` promotion lint, `--promotion-report`, lint after the fast tier in CI; table tests (AC-10–AC-12)
-- [ ] T8: Evidence on the build PR: a deliberately narrowed rule on a throwaway branch is flagged and blocked, then the gate passes after a signed acknowledgement commit pushed by the maintainer (recorded in this file)
+- [ ] T8: README setup and bootstrap steps (signing, verified commit email, first `forge-signers.txt` entry before the ruleset). Evidence on the build PR: a deliberately narrowed rule on a throwaway branch is flagged and blocked, then the gate passes after a signed acknowledgement commit pushed by the maintainer (recorded in this file)
