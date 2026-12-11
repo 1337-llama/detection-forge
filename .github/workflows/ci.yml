@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the coverage diff needs the base commit (spec 008 AC-6)
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -37,11 +38,22 @@ jobs:
         id: test
         continue-on-error: true
         run: uv run forge test --require-coverage --junit build/junit.xml --json-out build/tests.json
+      - name: Coverage (layer, summary, diff against the base; run twice for NFR-002)
+        id: coverage
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          start=$(date +%s)
+          uv run forge coverage --results build/tests.json --diff "$BASE_SHA" --out build/coverage
+          uv run forge coverage --results build/tests.json --diff "$BASE_SHA" --out build/coverage-rerun
+          diff -r build/coverage build/coverage-rerun
+          echo "coverage steps took $(( $(date +%s) - start )) s (spec 008 AC-10 budget: 30 s)"
       - name: Summarize
         if: always()
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: uv run forge summarize --commit "$HEAD_SHA"
+        run: uv run forge summarize --commit "$HEAD_SHA" --coverage-dir build/coverage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -55,6 +67,13 @@ jobs:
           path: build/junit.xml
           if-no-files-found: ignore
           retention-days: 7
-      - name: Fail if lint, convert or tests failed
-        if: steps.lint.outcome != 'success' || steps.convert.outcome != 'success' || steps.test.outcome != 'success'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage
+          path: build/coverage/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Fail if lint, convert, tests or coverage failed
+        if: steps.lint.outcome != 'success' || steps.convert.outcome != 'success' || steps.test.outcome != 'success' || steps.coverage.outcome != 'success'
         run: exit 1

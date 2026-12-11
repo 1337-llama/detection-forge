@@ -20,6 +20,7 @@ MARKER = "<!-- detection-forge-summary -->"
 BOT_LOGIN = "github-actions[bot]"
 MAX_ARTIFACT_BYTES = 1_000_000
 MAX_COMMENT_CHARS = 60_000
+MAX_COVERAGE_ROWS = 20
 _MD_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+\-.!|~>])")
 
 
@@ -51,8 +52,32 @@ def _tests_section(tests_json: Path | None) -> dict:
             "errors": errors, "failures": failures}
 
 
+def _coverage_section(cov_dir: Path) -> dict:
+    """Counts per level from layer.json and changes from diff.json (spec 008 AC-8)."""
+    empty = {"tagged": 0, "tested": 0, "validated": 0}
+    layer, err = _read_json(cov_dir / "layer.json")
+    techs = layer.get("techniques") if isinstance(layer, dict) else None
+    if err is None and not isinstance(techs, list):
+        err = f"unexpected format in {cov_dir / 'layer.json'}"
+    if err is not None:
+        return {"ok": False, "error": err[:2000], "counts": empty, "gained": 0, "lost": 0, "changes": []}
+    names = {1: "tagged", 2: "tested", 3: "validated"}
+    counts = dict(empty)
+    for t in techs:
+        if isinstance(t, dict) and t.get("score") in names:
+            counts[names[t["score"]]] += 1
+    diff, derr = _read_json(cov_dir / "diff.json")
+    if derr is not None or not isinstance(diff, dict):
+        diff = {}
+    keep = ("technique", "name", "old", "new")
+    changes = [{k: (str(c[k])[:200]) for k in keep if k in c} for c in diff.get("changes", [])
+               if isinstance(c, dict)][:1000]
+    return {"ok": True, "error": None, "counts": counts, "gained": int(diff.get("gained", 0)),
+            "lost": int(diff.get("lost", 0)), "changes": changes}
+
+
 def summarize(commit: str, lint_json: Path | None, manifest: Path | None,
-              tests_json: Path | None = None) -> dict:
+              tests_json: Path | None = None, coverage_dir: Path | None = None) -> dict:
     lint, lint_err = _read_json(lint_json)
     conv, conv_err = _read_json(manifest)
     findings = lint if isinstance(lint, list) else []
@@ -67,6 +92,7 @@ def summarize(commit: str, lint_json: Path | None, manifest: Path | None,
         "convert": {"ok": conv_err is None and all(r["ok"] for r in results),
                     "error": conv_err, "results": results},
         "tests": _tests_section(tests_json),
+        **({"coverage": _coverage_section(coverage_dir)} if coverage_dir is not None else {}),
     }
 
 
@@ -120,6 +146,13 @@ def render(data: dict | None, problem: str | None = None) -> str:
     else:
         fp = f", {tests['known_fp']} known FP(s)" if tests["known_fp"] else ""
         lines.append(f"| Tests | {_status(tests['ok'])} | {tests['passed']}/{tests['total']} cases{fp} |")
+    cov = data.get("coverage")
+    if cov is not None:
+        c = cov["counts"]
+        delta = f"; {cov['gained']} gained, {cov['lost']} lost" if cov["changes"] else ""
+        warn = " ⚠️" if cov["lost"] else ""
+        lines.append(f"| Coverage | {'✅ built' if cov['ok'] else '❌ fail'} | {c['validated']} validated, "
+                     f"{c['tested']} tested, {c['tagged']} tagged{delta}{warn} |")
     lines.append("")
     if lint.get("error"):
         lines.append(f"Lint error: {escape(lint['error'])}\n")
@@ -141,6 +174,15 @@ def render(data: dict | None, problem: str | None = None) -> str:
             hits = "" if t.get("hits") is None else t["hits"]
             lines.append(f"| {escape(t['rule_id'])}::{escape(t['case'])} | {escape(status)} | {hits} "
                          f"| {escape(t['message'])} |")
+        lines.append("")
+    if cov and cov.get("error"):
+        lines.append(f"Coverage error: {escape(cov['error'])}\n")
+    if cov and cov["changes"]:
+        lines += ["### Coverage changes", "", "| Technique | Name | Before | After |", "|---|---|---|---|"]
+        lines += [f"| {escape(ch['technique'])} | {escape(ch.get('name', ''))} | {escape(ch['old'])} "
+                  f"| {escape(ch['new'])} |" for ch in cov["changes"][:MAX_COVERAGE_ROWS]]
+        if len(cov["changes"]) > MAX_COVERAGE_ROWS:
+            lines.append(f"\n_{len(cov['changes']) - MAX_COVERAGE_ROWS} more change(s) in the coverage artifact._")
         lines.append("")
     failed = [r for r in conv["results"] if not r["ok"]]
     if failed:

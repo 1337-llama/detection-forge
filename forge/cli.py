@@ -155,18 +155,80 @@ def test_cmd(root, rule_id, junit_path, json_out, require_coverage, backend, dif
     sys.exit(1 if passed != len(results) or errors or gaps else 0)
 
 
+def _fast_results(root: Path) -> tuple[list, list[dict]]:
+    from dataclasses import asdict
+
+    from .testing import load, run_cases, sqlite_queries
+
+    cases_, _ = load(root, None)
+    return cases_, [asdict(r) for r in run_cases(root, sqlite_queries(root), cases_)]
+
+
+@main.command()
+@click.option("--root", type=click.Path(file_okay=False, path_type=Path), default=Path("."))
+@click.option("--out", type=click.Path(file_okay=False, path_type=Path), default=Path("coverage"))
+@click.option("--results", "results_path", type=click.Path(dir_okay=False, path_type=Path), default=None,
+              help="forge test --json-out file; without it the fast tier runs here.")
+@click.option("--diff", "diff_ref", default=None, help="Git ref to compare levels against.")
+@click.option("--attack-lock", type=click.Path(dir_okay=False, path_type=Path), default=DEFAULT_LOCK)
+def coverage(root, out, results_path, diff_ref, attack_lock) -> None:
+    """Write the ATT&CK layer, summary and diff (spec 008). Exit 0 ok, 2 configuration error."""
+    import tempfile
+
+    from . import coverage as cov
+    from .attack import load_technique_names
+    from .convert import ConfigError
+    from .testing import load
+
+    try:
+        names = load_technique_names(AttackLock.load(attack_lock), root)
+        rules = cov.load_rules(root)
+        cov.check_tags(rules, set(names))
+        if results_path:
+            cases_, _ = load(root, None)
+            results = cov.load_results(results_path)
+        else:
+            cases_, results = _fast_results(root)
+        techs = cov.compute(root, rules, cases_, results)
+        change = None
+        if diff_ref:
+            with tempfile.TemporaryDirectory(prefix="forge-base-") as tmp:
+                base = Path(tmp)
+                cov.extract_base(root, diff_ref, base)
+                cov.seed_pointer_cache(root, base)
+                base_rules = cov.load_rules(base)
+                cov.check_tags(base_rules, set(names))
+                base_cases, base_results = _fast_results(base)
+                old = cov.compute(base, base_rules, base_cases, base_results)
+            change = cov.diff(old, techs, names, diff_ref)
+    except (cov.CoverageError, AttackDataError, ConfigError, OSError, ValueError) as e:
+        click.echo(f"error: {e}", err=True)
+        sys.exit(2)
+    titles = {r.rule_id: r.title for r in rules}
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "layer.json").write_text(cov.dump_json(cov.layer(techs, titles)), encoding="utf-8")
+    (out / "summary.md").write_text(cov.summary_md(techs, names, rules, change), encoding="utf-8")
+    if change is not None:
+        (out / "diff.json").write_text(cov.dump_json(change), encoding="utf-8")
+    counts = {lvl: sum(t.level == i for t in techs.values()) for i, lvl in enumerate(cov.LEVELS) if i}
+    click.echo("coverage: " + ", ".join(f"{n} {lvl}" for lvl, n in counts.items())
+               + (f"; {change['gained']} gained, {change['lost']} lost vs {diff_ref}" if change else ""))
+
+
 @main.command()
 @click.option("--commit", required=True, help="Commit SHA the results belong to.")
 @click.option("--lint-json", type=click.Path(path_type=Path), default=Path("build/lint.json"))
 @click.option("--manifest", type=click.Path(path_type=Path), default=Path("build/queries/manifest.json"))
 @click.option("--tests-json", type=click.Path(path_type=Path), default=Path("build/tests.json"))
+@click.option("--coverage-dir", type=click.Path(path_type=Path), default=None,
+              help="forge coverage output directory (spec 008).")
 @click.option("--out", type=click.Path(path_type=Path), default=Path("build/summary.json"))
-def summarize(commit, lint_json, manifest, tests_json, out) -> None:
+def summarize(commit, lint_json, manifest, tests_json, coverage_dir, out) -> None:
     """Write build/summary.json from lint and convert results (spec 003)."""
     from .report import summarize as build
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(build(commit, lint_json, manifest, tests_json), indent=2, sort_keys=True) + "\n")
+    out.write_text(json.dumps(build(commit, lint_json, manifest, tests_json, coverage_dir), indent=2, sort_keys=True) + "\n")
     click.echo(f"wrote {out}")
 
 
