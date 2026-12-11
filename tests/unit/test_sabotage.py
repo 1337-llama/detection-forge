@@ -218,6 +218,8 @@ def test_evidence_changes_are_flagged(seed_repo, tmp_path):  # AC-3
     new_fx.write_text("{}\n")
     new_fx.with_name("zz_new.provenance.yml").write_text(yaml.safe_dump({"source": "public-dataset"}))  # SB023
     (seed_repo / "pipelines/forge.yml").write_text((seed_repo / "pipelines/forge.yml").read_text() + "\n")  # SB030
+    (seed_repo / ".github").mkdir(exist_ok=True)
+    (seed_repo / ".github/forge-signers.txt").write_text("example-maintainer SHA256:EXAMPLEFINGERPRINT\n")  # SB030
     r = run_check(seed_repo, tmp_path / "r.json")
     assert r.exit_code == 1, r.output
     rep = json.loads((tmp_path / "r.json").read_text())
@@ -226,7 +228,7 @@ def test_evidence_changes_are_flagged(seed_repo, tmp_path):  # AC-3
     repo = {f["code"]: f["paths"] for f in rep["repo_flags"]}
     assert repo["SB022"] == ["tests/benign/TRIAGE.md"]
     assert repo["SB023"] == ["fixtures/attack_data/zz_new.provenance.yml"]
-    assert repo["SB030"] == ["pipelines/forge.yml"]
+    assert repo["SB030"] == [".github/forge-signers.txt", "pipelines/forge.yml"]
     flagged = next(rr for rr in rep["rules"] if rr["rule_id"] == str(doc["rule"]))
     assert tp["name"] in flagged["tp_cases"]
 
