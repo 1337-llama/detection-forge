@@ -1,0 +1,4 @@
+# Logins that never count as reviewers or signers for the sabotage gate (spec 009 AC-7).
+# Accounts whose type is Bot or whose login ends in [bot] are excluded automatically.
+# Read from the base commit; changes are flagged SB030.
+claude  # the account Claude Code sessions commit as

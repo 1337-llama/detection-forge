@@ -24,8 +24,9 @@ def test_all_actions_pinned_to_sha():  # AC-8
 
 def test_ci_is_read_only_pull_request():  # AC-1
     ci = load("ci.yml")
-    assert set(ci["on"]) == {"pull_request"}
+    assert set(ci["on"]) == {"pull_request", "pull_request_review"}
     assert ci["permissions"] == {"contents": "read"}
+    assert ci["jobs"]["checks"]["if"] == "github.event_name == 'pull_request'"
     assert "secrets." not in (WF / "ci.yml").read_text()
 
 
@@ -118,3 +119,24 @@ def test_ci_runs_sabotage_check_into_summary():  # spec 009 AC-8 (advisory until
     assert sab["env"]["BASE_SHA"] == "${{ github.event.pull_request.base.sha }}"
     summ = next(s for s in steps if s.get("name") == "Summarize")
     assert "--sabotage-json build/sabotage.json" in summ["run"]
+
+
+def test_sabotage_gate_job_runs_base_tooling():  # spec 009 AC-6, D-16
+    ci = load("ci.yml")
+    assert ci["on"]["pull_request_review"]["types"] == ["submitted", "dismissed"]
+    job = ci["jobs"]["sabotage-gate"]
+    assert job["permissions"] == {"contents": "read", "pull-requests": "read"}
+    steps = job["steps"]
+    co = [s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@")]
+    assert [c["with"]["path"] for c in co] == ["base", "head"]
+    assert co[0]["with"]["ref"] == "${{ github.event.pull_request.base.sha }}"
+    assert co[1]["with"]["ref"] == "${{ github.event.pull_request.head.sha }}"
+    assert all(c["with"]["persist-credentials"] is False for c in co)
+    runs = [s for s in steps if "run" in s]
+    assert all(s.get("working-directory") == "base" for s in runs)  # nothing from head/ is installed or run
+    check = next(s for s in runs if "sabotage-check" in s["run"])
+    assert "--root ../head" in check["run"] and 'if [ "$rc" -ge 2 ]' in check["run"]
+    gate = next(s for s in runs if s.get("name") == "Sabotage gate")
+    assert "forge sabotage-gate --report ../build/sabotage.json --base-dir ." in gate["run"]
+    assert "sys.exit(1 if f else 0)" in gate["run"]  # bootstrap fails closed on flags
+    assert gate["env"]["GITHUB_TOKEN"] == "${{ github.token }}"

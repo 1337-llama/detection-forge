@@ -1,0 +1,4 @@
+# Keys that may sign a sabotage-check acknowledgement commit (spec 009 AC-7(b), ADR-0007).
+# One "<login> <fingerprint>" per line. GPG: the 40-hex fingerprint (spaces allowed).
+# SSH: the SHA256:... fingerprint that `ssh-keygen -lf key.pub` prints.
+# Read from the base commit; changes are flagged SB030. Only the maintainer edits this file.

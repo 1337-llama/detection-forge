@@ -1,0 +1,60 @@
+{
+  "_note": "Recorded from this repository's commits API on 2026-12-12 (spec 009 T1). Trimmed to the fields the gate reads; logins replaced with fictional ones; commit messages replaced; signature payloads (names, emails) dropped. Signatures are unchanged.",
+  "web_flow_commit": {
+    "sha": "f4c9ebb5e4d831acd3995ede79d1de7126fd3f80374751271049153c2f92391b",
+    "parents": [
+      {
+        "sha": "bbea55e2e1b44b4ddde151760e23597a1d92e859383de3019d8ce0f28df2b59b"
+      },
+      {
+        "sha": "08b359ec7eb2922c822fe6ed2b91ce70aa98f524b33f1e9b80fd873312dcd0c8"
+      }
+    ],
+    "author": {
+      "login": "example-maintainer",
+      "type": "User"
+    },
+    "committer": {
+      "login": "web-flow",
+      "type": "User"
+    },
+    "commit": {
+      "message": "Merge pull request (recorded web-flow commit)",
+      "tree": {
+        "sha": "3db852beffe58bc4abc08f8cb2b3bc50bb7e42c0bf689c12c6209e3bac97719e"
+      },
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJrHLS0CRC1aQ7uu5UhlAAAnBMQAGt4cTtg3MbLunRsR/1yUbo3\nz224fF0Ki3yuITaWZ9Ld+5OlpMDTGkP9a2g8dUZzZ0aueXDOI0qLmw6s7sQp7Wcm\ngo/svA4tEixPQ4F6LRG9i0khW65qRPD+2l/EK2usJqK5x5nIrYyurSj6lqp2wen3\nKUwhTONLjkznz36mgST8s29mClmCjhcrItbRn+WjjwavmdU8cF0pYdYxUqHvmCxg\nmSbmlHU3Nw4xJJoaxtOg0LwWxr6ycsj7NQ6dqRGBaqHmHjoq43QH0bonRSOMNCZM\nOIlkt9P7qu+/7MzpvNJi+vLbjGwQSKezjNWW7BIWmdq6qnD00UGc0eR0yd+wKI/S\nXNEa113r+WCroQf3LBddtk7u4BjcayppOmslO4407pgVbsMgwBwTkIn527XNSCpl\nsJyWeN5/kJtIkj7r7i/68kleZm+E5KeTEvaVSk+cOqsEA2a+EqThv3ESLn4RcXFV\nnDutK6bkZ03dpdC9vMji6tHxN/KByq3VnFHNy3LrpkaYGVRchISNGf2L8H+qBovx\n/sBCvutHYXmRD43nwFCTZ0UCvn+WhO1gZO6ldoQsmKltr4W9sZbvgMU2d7aCBov3\n/QvUN2f+zdnEdUw32H0o5Ed21OyJWX5bVrGvTPDjYUoqh2viP8M8Oqeo06b1jnAk\n6dynOl+O2SJ3Lx5nF8G8\n=+k0H\n-----END PGP SIGNATURE-----\n"
+      }
+    }
+  },
+  "ssh_signed_commit": {
+    "sha": "c65114fc16e1c7b26085cb25fc432517522bf64ace3d72fa3ba1b2417bbf8a07",
+    "parents": [
+      {
+        "sha": "e90bb9326fd2fdf6eebdd2c7424b688afe3a7e93783e7a390b217b6272f0eda6"
+      }
+    ],
+    "author": {
+      "login": "example-contributor",
+      "type": "User"
+    },
+    "committer": {
+      "login": "example-contributor",
+      "type": "User"
+    },
+    "commit": {
+      "message": "Recorded SSH-signed commit",
+      "tree": {
+        "sha": "90adb3e7dd99dd1ef7aaad6c0609f70bb16d0c26fc8c740a72b8eb393ef1029e"
+      },
+      "verification": {
+        "verified": true,
+        "reason": "valid",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgrLzsfFISF4by8Q+FKz27YpkK1USsBB+m\namu1QkJnbDsAAAADZ2l0AAAAAAAAAAZzaGE1MTIAAABTAAAAC3NzaC1lZDI1NTE5AAAAQAZQKcTQ\n4WrcCWLZKp4qw32OK5gqYJTqjmBFg+jRLJmYVExuhoDf1DuHvBXd6Xu7oB72kQ6v1cFIM+4Jtu2m\nrAE=\n-----END SSH SIGNATURE-----"
+      }
+    }
+  }
+}

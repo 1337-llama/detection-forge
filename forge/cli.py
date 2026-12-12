@@ -264,6 +264,38 @@ def sabotage_check(root, base_ref, out) -> None:
     sys.exit(1 if report["flagged"] else 0)
 
 
+@main.command("sabotage-gate")
+@click.option("--report", "report_path", type=click.Path(dir_okay=False, path_type=Path), required=True,
+              help="forge sabotage-check report, produced by the base commit's tooling (D-16).")
+@click.option("--base-dir", type=click.Path(file_okay=False, path_type=Path), required=True,
+              help="Checkout of the base commit; CODEOWNERS, forge-bots.txt and forge-signers.txt are read here.")
+@click.option("--repo", required=True, help="owner/name")
+@click.option("--pr", "pr_number", type=int, required=True)
+@click.option("--head-sha", required=True)
+@click.option("--out", type=click.Path(dir_okay=False, path_type=Path), default=None,
+              help="Optional JSON result (path taken, signer or reviewer, reasons).")
+def sabotage_gate(report_path, base_dir, repo, pr_number, head_sha, out) -> None:
+    """Block flagged PRs until a CODEOWNER approval or a signed acknowledgement commit
+    on the head (spec 009 AC-7, D-15). Exit 0 pass, 1 blocked, 2 error (fails closed)."""
+    from . import gate
+
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        if not isinstance(report, dict) or not isinstance(report.get("flagged"), bool):
+            raise gate.GateError(f"{report_path} is not a sabotage-check report")
+        trust = gate.Trust.from_base(base_dir)
+        result = gate.evaluate(report["flagged"], gate.GitHubApi(), repo, pr_number, head_sha, trust)
+    except (gate.GateError, OSError, ValueError) as e:
+        click.echo(f"sabotage-gate: error: {e}", err=True)
+        sys.exit(2)
+    click.echo(result.message())
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps({"passed": result.passed, "path": result.path, "detail": result.detail,
+                                   "reasons": result.reasons}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    sys.exit(0 if result.passed else 1)
+
+
 @main.command()
 @click.option("--commit", required=True, help="Commit SHA the results belong to.")
 @click.option("--lint-json", type=click.Path(path_type=Path), default=Path("build/lint.json"))
