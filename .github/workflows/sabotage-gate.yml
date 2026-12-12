@@ -1,0 +1,65 @@
+name: sabotage-gate
+
+# Spec 009 AC-6/AC-7, D-15, D-16. A separate workflow so that review events re-run only the
+# gate: if ci.yml also ran on reviews, its skipped jobs would report success and a review
+# could turn a failing PR mergeable. The base commit's tooling judges the PR tree, and the
+# gate's trust files (CODEOWNERS, forge-bots.txt, forge-signers.txt) come from the base.
+# The PR head is only read as data: nothing from head/ is installed or executed.
+on:
+  pull_request:
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+
+jobs:
+  sabotage-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out the base commit (trusted tooling)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - name: Check out the PR head (data only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          fetch-depth: 0 # the check diffs against the base commit
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install base tooling
+        working-directory: base
+        run: uv sync --locked
+      - name: Sabotage check (base tooling against the PR tree)
+        working-directory: base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set +e
+          uv run forge sabotage-check --root ../head --base "$BASE_SHA" --out ../build/sabotage.json
+          rc=$?
+          set -e
+          if [ "$rc" -ge 2 ]; then exit "$rc"; fi
+      - name: Sabotage gate
+        working-directory: base
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if uv run forge sabotage-gate --help > /dev/null 2>&1; then
+            uv run forge sabotage-gate --report ../build/sabotage.json --base-dir . \
+              --repo "$REPO" --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" --out ../build/gate.json
+          else
+            # Bootstrap: a base without the gate command fails closed on any flag.
+            python3 -c "import json,sys; f=json.load(open('../build/sabotage.json'))['flagged']; print('sabotage-gate (bootstrap):', 'FAIL, flagged' if f else 'pass, nothing flagged'); sys.exit(1 if f else 0)"
+          fi

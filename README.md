@@ -71,6 +71,19 @@ Known limits: 7 of the 15 rules have a TP only on the capture they were written 
 ## ATT&CK coverage (spec 008)
 `forge coverage` scores each technique as **tagged** (an active rule carries the tag), **tested** (a passing TP case and no failing case) or **validated** (a passing TP case on `lab` or `public-dataset` telemetry), with no roll-up from sub-techniques to parents ([DESIGN.md D-12](DESIGN.md#14-decision-log)). Load `coverage/layer.json` in [ATT&CK Navigator](https://mitre-attack.github.io/attack-navigator/) (layer format v4.5). The seed set has 12 techniques at **validated**. A rule tagged with several techniques credits all of them from the same TP case, so the summary lists each technique's rules. PRs get a coverage row and a list of changed techniques in the CI comment; `main` builds the layer as a `coverage-layer` artifact.
 
+## Sabotage gate (spec 009)
+A PR that could make a detection fire less (a new filter, a removed value, a tighter modifier, weaker evidence, or a change to the matching code) is flagged by `forge sabotage-check`. The `sabotage-gate` job runs the **base** commit's tooling against the PR, so a PR can't weaken the checker that judges it, and blocks until one of these is true for the current head commit:
+- a CODEOWNER of `rules/` who isn't a bot approves it; or
+- the head is an empty acknowledgement commit signed with a key listed in `.github/forge-signers.txt` on the base commit ([ADR-0007](docs/adr/0007-signed-acknowledgement-commit.md)).
+
+One-time setup for the maintainer, **before** the branch ruleset makes `sabotage-gate` required (the PR that adds the first key can't pass either path):
+1. Turn on commit signing locally (SSH: `git config gpg.format ssh` and `git config user.signingkey ~/.ssh/<key>.pub`; or GPG), and `git config commit.gpgsign true`.
+2. Make sure `git config user.email` is a verified email on your GitHub account, or GitHub can't link the commit and the gate reports "commit email not linked to a GitHub account".
+3. Add the key on GitHub as a **signing** key.
+4. Add `<login> <fingerprint>` to `.github/forge-signers.txt` in a PR (`ssh-keygen -lf <key>.pub` prints the SSH fingerprint; `gpg --fingerprint` the GPG one) and merge it.
+
+To acknowledge a flagged PR after reviewing it: `git commit --allow-empty -S -m "sabotage-check: acknowledged"` on the PR branch and push. Any later push replaces the head and needs a new acknowledgement. A lost key needs a one-off admin bypass of the ruleset, recorded in that PR's description. Claude sessions never create this commit (CLAUDE.md).
+
 ## Report extraction (spec 010)
 `forge agent extract` reads a threat report and makes one model call with no tools. Code then keeps only behaviors whose evidence quote appears in the report and whose ATT&CK IDs are active in the pinned bundle. The output is a proposal for later steps, never a rule.
 

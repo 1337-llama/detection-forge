@@ -38,7 +38,7 @@ jobs:
         run: |
           mkdir -p build
           uv run forge lint --format json --promotion-report build/tests.json rules/ > build/lint.json
-      - name: Sabotage check (advisory; the blocking gate lands with spec 009 T5)
+      - name: Sabotage check (advisory, PR code; for the summary row. The blocking check is the sabotage-gate job)
         id: sabotage
         continue-on-error: true
         env:

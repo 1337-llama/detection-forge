@@ -30,7 +30,10 @@ MATCHER_PATHS = ("pipelines/", "forge/convert.py", "forge/esql.py", "forge/testi
                  "forge/cases.py", "forge/coverage.py", "forge/lint/", "forge/schemas/", "uv.lock",
                  "tests/golden/convert/",
                  # the gate's trust files (D-15, ADR-0007): judged by the base copy, flagged when changed
-                 ".github/CODEOWNERS", ".github/forge-bots.txt", ".github/forge-signers.txt")
+                 ".github/CODEOWNERS", ".github/forge-bots.txt", ".github/forge-signers.txt",
+                 # the checker and gate themselves: a PR is judged by base code (D-16), but once merged
+                 # a weakened checker would judge every later PR
+                 "forge/sabotage.py", "forge/gate.py")
 EVIDENCE_PATHS = ("fixtures/", "tests/benign/")
 
 MESSAGES = {

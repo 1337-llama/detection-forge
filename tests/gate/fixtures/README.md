@@ -1,0 +1,4 @@
+# Sabotage gate fixtures (spec 009 AC-9)
+
+- `recorded_commits.json`: two commits recorded from this repository's commits API on 2026-12-12, trimmed to the fields the gate reads. One is a merge made through the GitHub API (`committer` is `web-flow`; GPG signature from GitHub's key, which carries an issuer key ID and no issuer fingerprint subpacket). The other is SSH-signed by a separate account. Logins and messages are replaced with fictional ones; signatures are unchanged.
+- `example_maintainer_gpg.asc`: a detached signature from a throwaway ed25519 key generated for these tests (`Example Maintainer <maintainer@example.com>`, fingerprint `62FBCC01027743339C13362BE40147A9EEC02069`). The private key was never kept. Hand-built commits in `test_gate.py` reuse this signature to stand in for the maintainer's acknowledgement.
