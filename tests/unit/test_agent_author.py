@@ -164,7 +164,7 @@ def test_first_try_pass_writes_allowlisted_files(repo):
     assert req["max_tokens"] == 16000 and req["output_config"]["effort"] == "high"
     assert req["fallbacks"] == "default" and "tools" not in req
     assert "tests/benign" not in req["messages"][0]["content"]
-    assert [t["step"] for t in trace] == ["plan", "author"] and spent == pytest.approx(0.05 + 0.011)
+    assert [t["step"] for t in trace] == ["plan", "author", "author-result"] and spent == pytest.approx(0.05 + 0.011)
 
 
 def test_fail_then_fix_and_feedback_has_no_fixture_content(repo):
@@ -298,7 +298,55 @@ def test_cli_end_to_end_with_stub(repo, tmp_path, monkeypatch):
     jsonschema.validate(doc, json.loads((REPO / "agent/schemas/authoring.schema.json").read_text()))
     assert doc["results"][0]["status"] == "passed" and doc["branch"].startswith("agent/")
     lines = (repo / f"agent/traces/{RUN}.jsonl").read_text().splitlines()
-    assert [json.loads(x)["step"] for x in lines] == ["extract", "plan", "author"]
+    assert [json.loads(x)["step"] for x in lines] == ["extract", "plan", "author", "author-result"]
     r2 = CliRunner().invoke(main, ["agent", "author", "--root", str(repo), "--extraction", str(ext), "--record",
                                    "--run-id", RUN])
     assert r2.exit_code == 2 and "--record needs --cassettes" in r2.output
+
+
+def test_billion_laughs_rejected(repo):
+    bomb = "a: &a [x, x, x, x, x, x, x, x, x]\n" + "".join(
+        f"{c}: &{c} [*{p}, *{p}, *{p}, *{p}, *{p}, *{p}, *{p}, *{p}, *{p}]\n" for p, c in zip("abcdefgh", "bcdefghi"))
+    assert len(bomb) < 16384
+    ws = Workspace.create(repo, RUN)
+    cand = ws.candidate("T1555.004", TARGET["tactic_dir"])
+    errors = ws.write(cand, answer(rule=bomb + GOOD_RULE), TARGET, ["T1555.004"])
+    assert errors == ["rule_yaml may not use YAML anchors or aliases"] and cand.written == []
+
+
+def test_trace_written_before_an_api_error(repo):
+    from forge.agent.model import ModelError
+
+    class Failing(Stub):
+        def create(self, request):
+            if self.requests:
+                raise ModelError("down")
+            return super().create(request)
+
+    bad = answer(rule=GOOD_RULE.replace("CommandLine|contains: '/listcreds'", "CommandLine|contains: '/nomatch'"))
+    emitted = []
+    ws = Workspace.create(repo, RUN)
+    with pytest.raises(ModelError):
+        au.run({"behaviors": [BEHAVIOR]}, {"planned": [TARGET], "skipped": []}, ws, Failing(resp(bad), resp()),
+               repo, ACTIVE, RUN, budget=1.0, emit=emitted.append)
+    assert [r["step"] for r in emitted] == ["plan", "author", "author-result"]
+    assert emitted[1]["cost_usd"] == pytest.approx(0.011)
+
+
+def test_second_author_run_counts_earlier_spend(repo):
+    traces = repo / f"agent/traces/{RUN}.jsonl"
+    with traces.open("a") as f:
+        f.write(json.dumps({"run_id": RUN, "step": "author", "cost_usd": 0.5}) + "\n")
+    assert au.spent_on_extraction(repo, RUN) == pytest.approx(0.55)
+    with traces.open("a") as f:
+        f.write(json.dumps({"run_id": RUN, "step": "author", "cost_usd": None}) + "\n")
+    with pytest.raises(au.BudgetMissing, match="unknown"):
+        au.spent_on_extraction(repo, RUN)
+
+
+def test_assistant_turn_replayed_as_returned(repo):
+    bad = answer(rule=GOOD_RULE.replace("CommandLine|contains: '/listcreds'", "CommandLine|contains: '/nomatch'"))
+    first = resp(bad)
+    first["content"] = [{"type": "thinking", "thinking": "", "signature": "sig"}] + first["content"]
+    _ws, stub, r, *_ = run_one(repo, first, resp())
+    assert r.status == "passed" and stub.requests[1]["messages"][1]["content"] == first["content"]

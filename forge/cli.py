@@ -542,13 +542,12 @@ def agent_author(extraction, run_id, out, root, model, effort, budget, max_rules
                 client = AnthropicClient()
             ws = Workspace.create(root, run_id)
             doc["worktree"], doc["branch"] = str(ws.path), ws.branch
-            res, trace, spent = au.run(data, planned, ws, client, root, active, run_id, budget=budget,
-                                       model=model, effort=effort, max_iterations=max_iterations)
+            res, _trace, spent = au.run(data, planned, ws, client, root, active, run_id, budget=budget,
+                                        model=model, effort=effort, max_iterations=max_iterations,
+                                        emit=lambda rec: write_trace(root, rec))
             doc["results"] = [r.__dict__ | {"cost_usd": None if r.cost_usd == float("inf") else r.cost_usd}
                               for r in res]
             doc["cost_usd"] = None if any(r.cost_usd == float("inf") for r in res) else spent
-            for rec in trace:
-                write_trace(root, rec)
         else:
             write_trace(root, {"run_id": run_id, "step": "plan", "model": None, "input_tokens": 0,
                                "output_tokens": 0, "cost_usd": 0.0, "tool_calls": [], "errors": [],

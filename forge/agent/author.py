@@ -51,15 +51,36 @@ class Result:
     cost_usd: float = 0.0
 
 
+class TraceLog(list):
+    """Trace records written as they are created (AC-15), so an abort or API error mid-run
+    never loses the record of a call that was already billed."""
+
+    def __init__(self, emit=None):
+        super().__init__()
+        self.emit = emit
+
+    def append(self, record: dict) -> None:
+        super().append(record)
+        if self.emit is not None:
+            self.emit(record)
+
+
 def spent_on_extraction(root: Path, run_id: str) -> float:
+    """Everything already spent under this run id: extraction and any earlier author runs (AC-13).
+
+    Fails closed when there is no extraction record or any record's cost is unknown.
+    """
     p = agent_dir(root) / "traces" / f"{run_id}.jsonl"
     try:
         records = [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()]
     except (OSError, ValueError) as e:
         raise BudgetMissing(f"no extraction trace for run {run_id} ({e})") from e
-    costs = [r.get("cost_usd") for r in records if r.get("step") == "extract"]
-    if not costs or any(not isinstance(c, (int, float)) for c in costs):
-        raise BudgetMissing(f"extraction cost for run {run_id} is missing or unknown")
+    mine = [r for r in records if isinstance(r, dict) and r.get("run_id", run_id) == run_id]
+    if not any(r.get("step") == "extract" for r in mine):
+        raise BudgetMissing(f"no extraction record for run {run_id}")
+    costs = [r.get("cost_usd") for r in mine]
+    if any(not isinstance(c, (int, float)) or isinstance(c, bool) for c in costs):
+        raise BudgetMissing(f"a recorded cost for run {run_id} is unknown; refusing to assume nothing was spent")
     return float(sum(costs))
 
 
@@ -189,22 +210,24 @@ def author_one(behavior: dict, target: dict, ws: Workspace, client: ModelClient,
         resp = client.create(request)
         cost, unpriced = response_cost(prices, resp)
         its = iterations(resp)
-        trace.append({"run_id": run_id, "step": "author", "behavior": target["index"], "iteration": it,
-                      "model": {"requested": model, "served": resp.get("model")}, "prompt_version": PROMPT_VERSION,
-                      "input_tokens": sum(i.get("input_tokens", 0) for i in its),
-                      "output_tokens": sum(i.get("output_tokens", 0) for i in its),
-                      "cost_usd": cost, "tool_calls": [], "outputs": {}, "errors": []})
+        record = {"run_id": run_id, "step": "author", "behavior": target["index"], "iteration": it,
+                  "model": {"requested": model, "served": resp.get("model")}, "prompt_version": PROMPT_VERSION,
+                  "input_tokens": sum(i.get("input_tokens", 0) for i in its),
+                  "output_tokens": sum(i.get("output_tokens", 0) for i in its),
+                  "cost_usd": cost, "tool_calls": [], "outputs": {}, "errors": []}
+        # Billed: record it now, before anything below can raise (AC-15).
+        trace.append(record)
         res.iterations = it
         if unpriced:
             res.status, res.errors = "failed", [f"served model(s) {', '.join(unpriced)} not priced; cost unknown"]
-            trace[-1]["errors"] = list(res.errors)
+            trace.append({**record, "step": "author-result", "cost_usd": 0.0, "errors": list(res.errors)})
             res.cost_usd = float("inf")
             break
         res.cost_usd = round(res.cost_usd + cost, 6)
         stop = resp.get("stop_reason")
         if stop == "refusal":
             res.status, res.errors = "refused", [f"refusal (category: {(resp.get('stop_details') or {}).get('category')})"]
-            trace[-1]["errors"] = list(res.errors)
+            trace.append({**record, "step": "author-result", "cost_usd": 0.0, "errors": list(res.errors)})
             break
         text = first_text(resp)
         if stop == "max_tokens":
@@ -223,14 +246,16 @@ def author_one(behavior: dict, target: dict, ws: Workspace, client: ModelClient,
                 errors = ws.write(cand, answer, target, attack_ids)
                 if not errors:
                     errors = validate(ws, cand, active)
-        trace[-1]["outputs"] = {"passed": not errors, "errors": len(errors)}
-        trace[-1]["errors"] = errors[:20]
+        trace.append({**record, "step": "author-result", "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0,
+                      "outputs": {"passed": not errors, "errors": len(errors)}, "errors": errors[:20]})
         if not errors:
             res.status, res.files, res.errors = "passed", list(cand.written), []
             return res
         res.errors = errors
         request = dict(request, messages=[*request["messages"],
-                                          {"role": "assistant", "content": text or ""},
+                                          # The assistant turn is replayed as returned (all blocks), not text only.
+                                          # VERIFY when recording cassettes: the API accepts the replayed blocks.
+                                          {"role": "assistant", "content": resp.get("content") or text or ""},
                                           {"role": "user", "content": feedback(errors)}])
     ws.remove(cand)
     return res
@@ -238,13 +263,14 @@ def author_one(behavior: dict, target: dict, ws: Workspace, client: ModelClient,
 
 def run(extraction: dict, planned: dict, ws: Workspace, client: ModelClient, root: Path,
         active: frozenset[str] | set[str], run_id: str, *, budget: float, model: str = DEFAULT_MODEL,
-        effort: str = "high", max_iterations: int = 5) -> tuple[list[Result], list[dict], float]:
+        effort: str = "high", max_iterations: int = 5, emit=None) -> tuple[list[Result], list[dict], float]:
     price(load_prices(root), model)  # unknown model: exit 2 before any call
     spent = spent_on_extraction(root, run_id)
     remaining = budget - spent
-    trace: list[dict] = [{"run_id": run_id, "step": "plan", "model": None, "input_tokens": 0, "output_tokens": 0,
+    trace = TraceLog(emit)
+    trace.append({"run_id": run_id, "step": "plan", "model": None, "input_tokens": 0, "output_tokens": 0,
                           "cost_usd": 0.0, "tool_calls": [], "errors": [],
-                          "outputs": {"planned": len(planned["planned"]), "skipped": len(planned["skipped"])}}]
+                          "outputs": {"planned": len(planned["planned"]), "skipped": len(planned["skipped"])}})
     results: list[Result] = []
     behaviors = extraction.get("behaviors") or []
     for target in planned["planned"]:

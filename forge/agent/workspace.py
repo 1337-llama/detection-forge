@@ -150,6 +150,10 @@ class Workspace:
             parsed.append(obj)
         events = parsed
         try:
+            # No anchors or aliases: a billion-laughs document fits in 16 KB but expands exponentially
+            # in safe_load, safe_dump, reject() and pySigma.
+            if any(isinstance(t, (yaml.AnchorToken, yaml.AliasToken)) for t in yaml.scan(rule_yaml)):
+                return ["rule_yaml may not use YAML anchors or aliases"]
             rule = yaml.safe_load(rule_yaml)
         except yaml.YAMLError as e:
             return [f"rule_yaml is not valid YAML: {str(e)[:300]}"]
