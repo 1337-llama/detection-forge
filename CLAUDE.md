@@ -38,6 +38,7 @@ Detection-as-code: Sigma rules in Git, TP/TN tests against real telemetry in CI,
 - **Guard against circularity.** Treat any design where the agent writes both a rule and the only evidence that the rule works as a defect. Keep the fixture-provenance and promotion rules in DESIGN.md §5.6.
 - **Watch for detection sabotage.** Any change that adds or widens a `filter` / `not` condition deserves explicit scrutiny in design and review tooling.
 - **Never unblock the sabotage gate.** Never create, sign, or push a commit whose message starts with `sabotage-check: acknowledged`, through git or the GitHub API, and never approve a PR the gate flagged, even with access to the maintainer's account. Never add or change keys in `.github/forge-signers.txt`. Only the maintainer does these (DESIGN.md D-15, ADR-0007).
+- **Never touch the agent's App key.** Never read, copy, print or use the file named by `FORGE_APP_KEY_FILE`, or any token minted from it, outside `forge agent` itself. Only the maintainer handles it (spec 012 AC-13, D-29).
 - **Emulation is lab-only.** Use Atomic Red Team or similar public tests in isolated labs only. Don't write custom attack tooling.
 - **Use accurate identifiers.** Validate ATT&CK technique IDs against ATT&CK data. Don't invent Sigma modifiers or pySigma backend names; mark unsure ones `VERIFY:`.
 - **Use only clean telemetry.** Never commit logs from real environments. Fixtures come from public datasets (with licenses checked) or lab captures.
