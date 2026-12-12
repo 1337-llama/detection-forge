@@ -123,7 +123,15 @@ Before it sends anything, code checks the worktree: only **added**, regular, non
 | GitHub App installation token (`ghs_`) | A private GitHub App installed on this repository only. Give it exactly these repository permissions: Contents, Pull requests and Issues (read and write) and Metadata (read). Leave every other permission off, including Workflows, Administration and Actions | `GET /installation/repositories` must list this repository and nothing else |
 | Fine-grained token (`github_pat_`) | Only when the repository is owned by an organization the bot account belongs to. GitHub doesn't support fine-grained tokens on a personal repository where the token holder is only a collaborator | `GET /user` must return a login listed in `.github/forge-bots.txt`, read from remote `main` through the API |
 
-Adding a login to `.github/forge-bots.txt` is flagged by the sabotage check (SB030), so the maintainer approves that change. Installation tokens expire after an hour. Minting them is left to the maintainer's own tooling for now.
+For the App, don't export a token. Point `forge agent` at the App instead, and it mints a fresh one-hour token in memory for each run, narrowed to this repository and the four permissions:
+
+```bash
+export FORGE_APP_ID=<client ID or App ID>
+export FORGE_APP_KEY_FILE=~/.config/forge/app.pem   # outside the repo, chmod 600, owned by you
+uv run forge agent run --report report.html
+```
+
+The command refuses a key file inside the repository, behind a symlink, owned by someone else, readable by group or others, or in a directory that group or others can write to. On Windows only the first two checks run. Adding a login to `.github/forge-bots.txt` (fine-grained path) is flagged by the sabotage check (SB030), so the maintainer approves that change.
 
 ## Next steps
 1. Spec 013 (eval) toward v0.1. The maintainer records the spec 010 and 011 cassettes, runs the spec 009 T8 evidence, and sets up the agent's GitHub identity for spec 012 (see `DESIGN.md` §15).

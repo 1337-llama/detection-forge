@@ -605,7 +605,12 @@ def agent_pr(authoring, extraction, root, repo, dry_run) -> None:
         if not dry_run:
             if not repo or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
                 raise Refused("cannot tell the repository; pass --repo owner/name")
-            token = read_token()
+            import os
+
+            from .agent.app_token import mint
+
+            # AC-13: with no FORGE_BOT_TOKEN, mint the App's installation token in memory.
+            token = read_token() if os.environ.get("FORGE_BOT_TOKEN", "").strip() else mint(repo, root)
             api = GitHub(repo, token)
         out = pub.publish(root, doc, ext, repo=repo or "", api=api, token=token, dry_run=dry_run,
                           emit=lambda rec: write_trace(root, rec))

@@ -16,6 +16,7 @@ dependencies = [
   "pysigma-pipeline-sysmon>=3.0.0",
   "pysigma-pipeline-windows>=3.0.0",
   "anthropic>=1,<2",
+  "cryptography>=44",
 ]
 
 [project.scripts]
