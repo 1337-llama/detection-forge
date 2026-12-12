@@ -64,7 +64,13 @@ def lint(paths: tuple[Path, ...], fmt: str, root: Path, attack_lock: Path, promo
 @click.option("--no-cache", is_flag=True, help="Ignore cached conversions.")
 def convert(paths, target, rule_id, root, config, no_cache) -> None:
     """Convert rules with every configured backend (default: rules/)."""
-    from .convert import CONFIG_PATH, ConfigError, convert_all, load_config, write_outputs
+    from .convert import (
+        CONFIG_PATH,
+        ConfigError,
+        convert_all,
+        load_config,
+        write_outputs,
+    )
 
     try:
         targets = load_config(config or root / CONFIG_PATH)
@@ -104,7 +110,13 @@ def test_cmd(root, rule_id, junit_path, json_out, require_coverage, backend, dif
     """Run TP/TN cases. Exit 0 pass, 1 failures, 2 configuration error, 3 backend unavailable."""
     from dataclasses import asdict
 
-    from .backend_es import BackendError, BackendUnavailable, ESClient, NotDedicated, load_template
+    from .backend_es import (
+        BackendError,
+        BackendUnavailable,
+        ESClient,
+        NotDedicated,
+        load_template,
+    )
     from .cases import check_integrity, coverage_gaps
     from .convert import ConfigError
     from .junit import to_junit
@@ -384,6 +396,63 @@ def cases_check(root, require_coverage) -> None:
         click.echo(f"{'error' if require_coverage else 'warning'}: {g}")
     click.echo(f"{len(loaded)} cases, {len(errors)} errors, {len(gaps)} coverage gaps")
     sys.exit(1 if errors or (require_coverage and gaps) else 0)
+
+
+@main.group()
+def agent() -> None:
+    """Agent pipeline (ADR-0004). Model output is a proposal; CI decides pass/fail."""
+
+
+@agent.command("extract")
+@click.option("--report", "report_spec", required=True, help="Report file, or an https:// URL.")
+@click.option("--out", type=click.Path(dir_okay=False, path_type=Path), default=Path("build/extraction.json"))
+@click.option("--root", type=click.Path(file_okay=False, path_type=Path), default=Path("."))
+@click.option("--model", default="claude-sonnet-5-5", show_default=True)
+@click.option("--effort", type=click.Choice(["low", "medium", "high", "xhigh", "max"]), default="high",
+              show_default=True)
+@click.option("--budget", type=float, default=1.0, show_default=True, help="USD; worst case checked before the call.")
+@click.option("--cassettes", type=click.Path(file_okay=False, path_type=Path), default=None,
+              help="Replay recorded responses from this directory (no API calls).")
+@click.option("--record", is_flag=True, help="With --cassettes: call the API for missing cassettes and save them.")
+@click.option("--attack-lock", type=click.Path(dir_okay=False, path_type=Path), default=DEFAULT_LOCK)
+def agent_extract(report_spec, out, root, model, effort, budget, cassettes, record, attack_lock) -> None:
+    """Extract behaviors from a threat report (spec 010). Exit 0 kept >= 1, 1 none or failed run,
+    2 refused input or configuration, 3 API unavailable."""
+    from .agent import extract as ex
+    from .agent.model import (
+        AnthropicClient,
+        CassetteClient,
+        CassetteMissing,
+        ModelError,
+    )
+    from .agent.report import ReportError, load
+
+    if record and cassettes is None:
+        raise click.UsageError("--record needs --cassettes")
+    try:
+        active = load_techniques(AttackLock.load(attack_lock), root)
+        report = load(report_spec)
+        if cassettes is not None:
+            client = CassetteClient(cassettes, AnthropicClient() if record else None)
+        else:
+            client = AnthropicClient()
+        outcome = ex.run(report, client, root, active, model=model, effort=effort, budget=budget)
+    except ex.RunFailed as e:
+        ex.write_trace(root, e.trace)
+        click.echo(f"run failed: {e}", err=True)
+        sys.exit(1)
+    except (ReportError, ex.ExtractError, AttackDataError, CassetteMissing, OSError, UnicodeDecodeError) as e:
+        click.echo(f"error: {e}", err=True)
+        sys.exit(2)
+    except ModelError as e:
+        click.echo(f"model unavailable: {e}", err=True)
+        sys.exit(3)
+    ex.write_trace(root, outcome.trace)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(outcome.extraction, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    e = outcome.extraction
+    click.echo(f"extract: {e['kept']} kept, {len(e['dropped'])} dropped ({e['model']}); wrote {out}")
+    sys.exit(0 if e["kept"] else 1)
 
 
 if __name__ == "__main__":

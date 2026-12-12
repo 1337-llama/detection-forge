@@ -15,6 +15,7 @@ dependencies = [
   "pysigma-backend-sqlite>=2.3.0",
   "pysigma-pipeline-sysmon>=3.0.0",
   "pysigma-pipeline-windows>=3.0.0",
+  "anthropic>=1,<2",
 ]
 
 [project.scripts]

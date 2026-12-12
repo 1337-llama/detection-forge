@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Ready |
+| Status | In progress |
 | Traces to | FR-008, NFR-003, NFR-004, NFR-005 (trace record for this step), T-01, T-10, ADR-0004, DESIGN.md §5.7, §6.3, §6.4, §8, D-18, D-19, D-20, D-21 |
 | Milestone | M4 |
 | Depends on | Specs 001 (ATT&CK bundle), 008 (coverage lookup is read by spec 011, not here) |

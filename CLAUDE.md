@@ -28,7 +28,7 @@ This repository holds Detection Forge, a portfolio-grade security engineering pr
 
 
 ## Current stage
-**Stage 3: Build.** `DESIGN.md` is Approved (v1.10) and the ADRs in `docs/adr/` are Accepted. Implementation code is allowed only for specs in `specs/` whose status is `Ready` (specs 001–008 are built; spec 009 is Ready and next to build, with task T5 on hold until the maintainer decides D-15), following `docs/WORKFLOW.md` Stage 3.
+**Stage 3: Build.** `DESIGN.md` is Approved (v1.12) and the ADRs in `docs/adr/` are Accepted. Implementation code is allowed only for specs in `specs/` whose status is `Ready` or `In progress` (specs 001–008 are built; specs 009 and 010 are in progress: 009 needs the sabotage gate (T5, T6) and 010 needs cassettes recorded by the maintainer), following `docs/WORKFLOW.md` Stage 3.
 
 ## Project context
 Detection-as-code: Sigma rules in Git, TP/TN tests against real telemetry in CI, honest ATT&CK coverage layers, and an AI agent that turns threat reports into tested detection PRs.

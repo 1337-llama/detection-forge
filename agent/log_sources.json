@@ -1,0 +1,10 @@
+{
+  "note": "Log-source vocabulary for extraction (spec 010 AC-8, D-21). Supported sources are derived at run time from the pySigma pipelines in pipelines/forge.yml; this file lists the extra sources the agent may name for gaps it cannot detect yet.",
+  "unsupported": [
+    "linux/process_creation", "linux/file_event", "linux/network_connection", "linux/auditd",
+    "macos/process_creation", "macos/file_event",
+    "aws/cloudtrail", "azure/activitylogs", "azure/signinlogs", "gcp/gcp.audit", "m365/audit",
+    "okta/okta", "github/audit",
+    "network/dns", "network/firewall", "network/zeek", "proxy/web", "webserver/access"
+  ]
+}
