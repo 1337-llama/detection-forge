@@ -27,7 +27,9 @@ def main() -> None:
               help="Repository root (for relative paths and the ATT&CK cache).")
 @click.option("--attack-lock", type=click.Path(dir_okay=False, path_type=Path),
               default=DEFAULT_LOCK, help="ATT&CK lock file.")
-def lint(paths: tuple[Path, ...], fmt: str, root: Path, attack_lock: Path) -> None:
+@click.option("--promotion-report", type=click.Path(dir_okay=False, path_type=Path), default=None,
+              help="forge test --json-out file from the same commit; enables the DF050 promotion check.")
+def lint(paths: tuple[Path, ...], fmt: str, root: Path, attack_lock: Path, promotion_report: Path | None) -> None:
     """Validate Sigma rules (default: rules/)."""
     try:
         techniques = load_techniques(AttackLock.load(attack_lock), root)
@@ -40,7 +42,12 @@ def lint(paths: tuple[Path, ...], fmt: str, root: Path, attack_lock: Path) -> No
         techniques=techniques,
     )
     targets = list(paths) or [root / "rules"]
-    findings = run_lint(collect_rule_files(targets, root), ctx)
+    rule_files = collect_rule_files(targets, root)
+    findings = run_lint(rule_files, ctx)
+    if promotion_report is not None:
+        from .lint.promotion import promotion_findings
+
+        findings = sorted(set(findings) | set(promotion_findings(rule_files, root, promotion_report)))
     out = format_findings(findings, fmt)
     if fmt == "json" or findings:
         click.echo(out, nl=False)
@@ -215,6 +222,36 @@ def coverage(root, out, results_path, diff_ref, attack_lock) -> None:
                + (f"; {change['gained']} gained, {change['lost']} lost vs {diff_ref}" if change else ""))
 
 
+@main.command("sabotage-check")
+@click.option("--root", type=click.Path(file_okay=False, path_type=Path), default=Path("."),
+              help="Tree to check (a git checkout that contains the base commit).")
+@click.option("--base", "base_ref", required=True, help="Base ref or SHA to compare against.")
+@click.option("--out", type=click.Path(dir_okay=False, path_type=Path), default=Path("build/sabotage.json"))
+def sabotage_check(root, base_ref, out) -> None:
+    """Flag narrowing rule changes and weaker evidence (spec 009). Exit 0 clean, 1 flagged, 2 error."""
+    import tempfile
+
+    from . import sabotage as sb
+    from .coverage import CoverageError, extract_base
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="forge-sabotage-base-") as tmp:
+            sha = extract_base(root, base_ref, Path(tmp))
+            report = sb.check(root, Path(tmp), sha, base_ref)
+    except (sb.SabotageError, CoverageError, OSError) as e:
+        click.echo(f"error: {e}", err=True)
+        sys.exit(2)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    for r in report["rules"]:
+        for f in r["flags"]:
+            click.echo(f"FLAG {f['code']}: {r['file']}: {f['message']}")
+    for f in report["repo_flags"]:
+        click.echo(f"FLAG {f['code']}: {f['message']}: {', '.join(f['paths'])}")
+    click.echo(f"sabotage-check: {'flagged' if report['flagged'] else 'clean'} vs {base_ref}")
+    sys.exit(1 if report["flagged"] else 0)
+
+
 @main.command()
 @click.option("--commit", required=True, help="Commit SHA the results belong to.")
 @click.option("--lint-json", type=click.Path(path_type=Path), default=Path("build/lint.json"))
@@ -222,13 +259,15 @@ def coverage(root, out, results_path, diff_ref, attack_lock) -> None:
 @click.option("--tests-json", type=click.Path(path_type=Path), default=Path("build/tests.json"))
 @click.option("--coverage-dir", type=click.Path(path_type=Path), default=None,
               help="forge coverage output directory (spec 008).")
+@click.option("--sabotage-json", type=click.Path(path_type=Path), default=None,
+              help="forge sabotage-check report (spec 009).")
 @click.option("--out", type=click.Path(path_type=Path), default=Path("build/summary.json"))
-def summarize(commit, lint_json, manifest, tests_json, coverage_dir, out) -> None:
+def summarize(commit, lint_json, manifest, tests_json, coverage_dir, sabotage_json, out) -> None:
     """Write build/summary.json from lint and convert results (spec 003)."""
     from .report import summarize as build
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(build(commit, lint_json, manifest, tests_json, coverage_dir), indent=2, sort_keys=True) + "\n")
+    out.write_text(json.dumps(build(commit, lint_json, manifest, tests_json, coverage_dir, sabotage_json), indent=2, sort_keys=True) + "\n")
     click.echo(f"wrote {out}")
 
 

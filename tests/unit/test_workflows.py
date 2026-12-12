@@ -101,3 +101,20 @@ def test_publish_coverage_trusted_and_read_only():  # spec 008 AC-9
     assert "secrets." not in text and "pages:" not in text.split("permissions:", 1)[1].split("jobs:", 1)[0]
     run = " ".join(s.get("run", "") for s in p["jobs"]["coverage"]["steps"])
     assert "forge coverage --results build/tests.json" in run
+
+
+def test_ci_lint_runs_after_tests_with_promotion_report():  # spec 009 AC-11
+    steps = load("ci.yml")["jobs"]["checks"]["steps"]
+    ids = [s.get("id") for s in steps]
+    assert ids.index("lint") > ids.index("test")
+    lint = steps[ids.index("lint")]
+    assert "--promotion-report build/tests.json" in lint["run"]
+
+
+def test_ci_runs_sabotage_check_into_summary():  # spec 009 AC-8 (advisory until the gate, T5)
+    steps = load("ci.yml")["jobs"]["checks"]["steps"]
+    sab = next(s for s in steps if s.get("id") == "sabotage")
+    assert 'forge sabotage-check --base "$BASE_SHA" --out build/sabotage.json' in sab["run"]
+    assert sab["env"]["BASE_SHA"] == "${{ github.event.pull_request.base.sha }}"
+    summ = next(s for s in steps if s.get("name") == "Summarize")
+    assert "--sabotage-json build/sabotage.json" in summ["run"]

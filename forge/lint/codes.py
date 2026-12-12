@@ -12,4 +12,5 @@ CODES: dict[str, str] = {
     "DF022": "tactic tag is missing",
     "DF030": "regular expression is unsafe",
     "DF040": "rule id is used by more than one file",
+    "DF050": "rule at status test or stable is not at coverage level validated",
 }

@@ -1,6 +1,8 @@
+import json
 import shutil
 from pathlib import Path
 
+import jsonschema
 import yaml
 from click.testing import CliRunner
 
@@ -101,3 +103,17 @@ def test_unsupported_rule_exempt_from_coverage(tmp_path):  # spec 006 review: re
                other.replace("status: experimental", "status: unsupported"))
     r = check(tmp_path, "--require-coverage")
     assert r.exit_code == 0, r.output
+
+
+def test_tp_needs_min_hits_at_least_1_and_tn_needs_max_hits(tmp_path):  # spec 009 review
+    schema = json.loads((REPO / "forge/schemas/test_case.schema.json").read_text())
+    v = jsonschema.Draft202012Validator(schema)
+
+    def doc(kind, expect):
+        return {"rule": "3f1c2d4e-1111-4abc-8def-0123456789ab",
+                "cases": [{"name": "c", "type": kind, "fixture": "fixtures/a.jsonl", "expect": expect}]}
+    assert not list(v.iter_errors(doc("true_positive", {"min_hits": 1})))
+    assert list(v.iter_errors(doc("true_positive", {"max_hits": 3})))
+    assert list(v.iter_errors(doc("true_positive", {"min_hits": 0})))
+    assert not list(v.iter_errors(doc("true_negative", {"max_hits": 0})))
+    assert list(v.iter_errors(doc("true_negative", {"min_hits": 0})))

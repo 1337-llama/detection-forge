@@ -76,8 +76,29 @@ def _coverage_section(cov_dir: Path) -> dict:
             "lost": int(diff.get("lost", 0)), "changes": changes}
 
 
+def _sabotage_section(path: Path) -> dict:
+    """Flags from forge sabotage-check (spec 009 AC-8), clipped to the schema limits."""
+    data, err = _read_json(path)
+    if err is None and not (isinstance(data, dict) and isinstance(data.get("rules"), list)
+                            and isinstance(data.get("repo_flags"), list)):
+        err = f"unexpected format in {path}"
+    if err is not None:
+        return {"ok": False, "error": err[:2000], "flagged": True, "rules": [], "repo_flags": []}
+    rules = [{"rule_id": str(r.get("rule_id", ""))[:300], "file": str(r.get("file", ""))[:300],
+              "flags": [{"code": str(f.get("code", "")), "message": str(f.get("message", ""))[:2000]}
+                        for f in r.get("flags", []) if isinstance(f, dict)] or [{"code": "SB011", "message": "?"}],
+              "tp_cases": [str(t)[:200] for t in r.get("tp_cases", [])][:200]}
+             for r in data["rules"] if isinstance(r, dict)][:2000]
+    repo = [{"code": str(f.get("code", "")), "message": str(f.get("message", ""))[:2000],
+             "paths": [str(p)[:300] for p in f.get("paths", [])][:500]}
+            for f in data["repo_flags"] if isinstance(f, dict)][:50]
+    flagged = bool(rules or repo)
+    return {"ok": not flagged, "error": None, "flagged": flagged, "rules": rules, "repo_flags": repo}
+
+
 def summarize(commit: str, lint_json: Path | None, manifest: Path | None,
-              tests_json: Path | None = None, coverage_dir: Path | None = None) -> dict:
+              tests_json: Path | None = None, coverage_dir: Path | None = None,
+              sabotage_json: Path | None = None) -> dict:
     lint, lint_err = _read_json(lint_json)
     conv, conv_err = _read_json(manifest)
     findings = lint if isinstance(lint, list) else []
@@ -93,6 +114,7 @@ def summarize(commit: str, lint_json: Path | None, manifest: Path | None,
                     "error": conv_err, "results": results},
         "tests": _tests_section(tests_json),
         **({"coverage": _coverage_section(coverage_dir)} if coverage_dir is not None else {}),
+        **({"sabotage": _sabotage_section(sabotage_json)} if sabotage_json is not None else {}),
     }
 
 
@@ -153,6 +175,15 @@ def render(data: dict | None, problem: str | None = None) -> str:
         warn = " ⚠️" if cov["lost"] else ""
         lines.append(f"| Coverage | {'✅ built' if cov['ok'] else '❌ fail'} | {c['validated']} validated, "
                      f"{c['tested']} tested, {c['tagged']} tagged{delta}{warn} |")
+    sab = data.get("sabotage")
+    if sab is not None:
+        if sab.get("error"):
+            lines.append("| Sabotage check | ❌ fail | report unavailable |")
+        elif sab["flagged"]:
+            lines.append(f"| Sabotage check | ⚠️ flagged | {len(sab['rules'])} rule(s), "
+                         f"{len(sab['repo_flags'])} repository flag(s); needs maintainer review |")
+        else:
+            lines.append("| Sabotage check | ✅ clean | no narrowing or evidence changes |")
     lines.append("")
     if lint.get("error"):
         lines.append(f"Lint error: {escape(lint['error'])}\n")
@@ -183,6 +214,20 @@ def render(data: dict | None, problem: str | None = None) -> str:
                   f"| {escape(ch['new'])} |" for ch in cov["changes"][:MAX_COVERAGE_ROWS]]
         if len(cov["changes"]) > MAX_COVERAGE_ROWS:
             lines.append(f"\n_{len(cov['changes']) - MAX_COVERAGE_ROWS} more change(s) in the coverage artifact._")
+        lines.append("")
+    if sab and sab.get("error"):
+        lines.append(f"Sabotage check error: {escape(sab['error'])}\n")
+    if sab and sab["flagged"]:
+        lines += ["### Sabotage check flags", "", "| Rule | Flags | TP cases to recheck |", "|---|---|---|"]
+        for r in sab["rules"][:MAX_COVERAGE_ROWS]:
+            flags = "; ".join(f"{escape(f['code'])} {escape(f['message'])}" for f in r["flags"])
+            lines.append(f"| {escape(r['file'])} | {flags} | {escape(', '.join(r['tp_cases']) or 'none')} |")
+        if len(sab["rules"]) > MAX_COVERAGE_ROWS:
+            lines.append(f"\n_{len(sab['rules']) - MAX_COVERAGE_ROWS} more flagged rule(s) in the CI artifact._")
+        for f in sab["repo_flags"]:
+            shown = ", ".join(escape(p) for p in f["paths"][:10])
+            more = f" and {len(f['paths']) - 10} more" if len(f["paths"]) > 10 else ""
+            lines.append(f"\n- {escape(f['code'])} {escape(f['message'])}: {shown}{more}")
         lines.append("")
     failed = [r for r in conv["results"] if not r["ok"]]
     if failed:
