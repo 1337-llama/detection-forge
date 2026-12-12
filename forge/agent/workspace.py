@@ -85,6 +85,7 @@ class Workspace:
     path: Path          # the scratch worktree
     branch: str
     base_sha: str
+    references: list[str] = field(default_factory=list)
 
     @classmethod
     def create(cls, root: Path, run_id: str) -> Workspace:
@@ -166,6 +167,8 @@ class Workspace:
         today = datetime.now(UTC).date().isoformat()
         cand.rule_id = str(uuid.uuid4())
         tactic_tag = "attack." + target["tactic"]
+        technique_urls = [f"https://attack.mitre.org/techniques/{t.replace('.', '/')}/" for t in attack_ids]
+        rule["references"] = list(self.references) + technique_urls
         rule.update({"id": cand.rule_id, "status": "experimental", "author": "detection-forge", "date": today,
                      "tags": [tactic_tag] + [f"attack.{t.lower()}" for t in attack_ids], "logsource": ls})
         order = ["title", "id", "status", "description", "references", "author", "date", "tags", "logsource",

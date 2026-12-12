@@ -104,10 +104,29 @@ uv run forge agent extract --report report.html          # prints the run id
 uv run forge agent author --run-id <run id>              # reads build/extraction.json
 ```
 
-Planning is code only: a behavior gets a rule when its log source is supported and its technique is below **tested**, up to `--max-rules` (default 3). For each one, the model returns a rule and synthetic TP events in one call with no tools. Code writes them into a scratch worktree (`build/agent-worktrees/<run id>`, branch `agent/<id>`) under a path allowlist and sets `id`, `status: experimental`, `author` and the ATT&CK tags itself. It adds TN cases on the whole benign baseline, runs lint, convert and the fast tier, and sends errors back (case, file and hit counts only) for up to 5 iterations. The budget is shared with extraction. Agent rules can't use `not` or `|re`. A rule whose only TP evidence is agent-written stays at **tagged** in coverage (DESIGN.md D-24), and the CI comment says so. Opening the PR is spec 012. Worktrees stay until removed: `git worktree remove build/agent-worktrees/<run id>` and `git branch -D agent/<id>` (or `git worktree prune` after deleting `build/`).
+Planning is code only: a behavior gets a rule when its log source is supported and its technique is below **tested**, up to `--max-rules` (default 3). For each one, the model returns a rule and synthetic TP events in one call with no tools. Code writes them into a scratch worktree (`build/agent-worktrees/<run id>`, branch `agent/<id>`) under a path allowlist and sets `id`, `status: experimental`, `author` and the ATT&CK tags itself. It adds TN cases on the whole benign baseline, runs lint, convert and the fast tier, and sends errors back (case, file and hit counts only) for up to 5 iterations. The budget is shared with extraction. Agent rules can't use `not` or `|re`. A rule whose only TP evidence is agent-written stays at **tagged** in coverage (DESIGN.md D-24), and the CI comment says so. Worktrees stay until removed: `git worktree remove build/agent-worktrees/<run id>` and `git branch -D agent/<id>` (or `git worktree prune` after deleting `build/`).
+
+## Agent pull requests (spec 012)
+`forge agent pr` turns a finished authoring run into one pull request with the rules that passed, or one issue (label `agent`) when none did. `forge agent run` chains all three steps with one run id and one budget:
+
+```bash
+uv run forge agent run --report report.html --dry-run    # writes build/agent_pr.md, no GitHub calls
+FORGE_BOT_TOKEN=... uv run forge agent run --report report.html
+```
+
+Before it sends anything, code checks the worktree: only **added**, regular, non-executable files on the agent allowlist, each one belonging to a rule that passed. The tree is built from those files only, with mode `100644`. Commits go through the REST Git Data API to a new `agent/<id>` branch, so there's no `git push` and the agent never updates an existing branch. The run trace is committed as `agent/runs/<run id>.jsonl`, and lint code **DF060** fails any `agent_` rule that no committed trace lists. DF060 checks that a trace is present, not that it's authentic, so review still reads it. Model and report text in the PR body sits inside fenced blocks, with control and bidi characters removed, so it can't ping anyone or render links or images. The agent never approves, merges or requests reviews.
+
+**Token (D-26).** The token is read from `FORGE_BOT_TOKEN` only. Two kinds are accepted, and classic, OAuth and user-to-server tokens are refused:
+
+| Kind | Setup | Identity check before any write |
+|---|---|---|
+| GitHub App installation token (`ghs_`) | A private GitHub App installed on this repository only, with Contents, Pull requests and Issues set to read and write, Metadata set to read, and no Workflows or Administration permission | `GET /installation/repositories` must list this repository and nothing else |
+| Fine-grained token (`github_pat_`) | Only when the repository is owned by an organization the bot account belongs to. GitHub doesn't support fine-grained tokens on a personal repository where the token holder is only a collaborator | `GET /user` must return a login listed in `.github/forge-bots.txt` on `main` |
+
+Adding a login to `.github/forge-bots.txt` is flagged by the sabotage check (SB030), so the maintainer approves that change. Installation tokens expire after an hour. Minting them is left to the maintainer's own tooling for now.
 
 ## Next steps
-1. Spec 012 (agent PRs and issues), then spec 013 (eval) toward v0.1; the maintainer records the spec 010 and 011 cassettes and runs the spec 009 T8 evidence (see `DESIGN.md` §15).
+1. Spec 013 (eval) toward v0.1. The maintainer records the spec 010 and 011 cassettes, runs the spec 009 T8 evidence, and sets up the agent's GitHub identity for spec 012 (see `DESIGN.md` §15).
 
 Deploying the ES|QL output: use `pipelines/es_index_template.json` (lowercase-normalized `keyword` strings with a `cased` sub-field, `EventID` as `long`). Without it, matching is case-sensitive and differs from Sigma ([ADR-0006](docs/adr/0006-case-insensitive-esql.md)).
 

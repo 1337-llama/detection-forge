@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -451,7 +452,8 @@ def agent() -> None:
               help="Replay recorded responses from this directory (no API calls).")
 @click.option("--record", is_flag=True, help="With --cassettes: call the API for missing cassettes and save them.")
 @click.option("--attack-lock", type=click.Path(dir_okay=False, path_type=Path), default=DEFAULT_LOCK)
-def agent_extract(report_spec, out, root, model, effort, budget, cassettes, record, attack_lock) -> None:
+@click.option("--run-id", default=None, hidden=True, help="Use this run id (set by `forge agent run`).")
+def agent_extract(report_spec, out, root, model, effort, budget, cassettes, record, attack_lock, run_id) -> None:
     """Extract behaviors from a threat report (spec 010). Exit 0 kept >= 1, 1 none or failed run,
     2 refused input or configuration, 3 API unavailable."""
     from .agent import extract as ex
@@ -472,7 +474,9 @@ def agent_extract(report_spec, out, root, model, effort, budget, cassettes, reco
             client = CassetteClient(cassettes, AnthropicClient() if record else None)
         else:
             client = AnthropicClient()
-        outcome = ex.run(report, client, root, active, model=model, effort=effort, budget=budget)
+        if run_id is not None and not re.fullmatch(r"[0-9a-f]{8,64}", run_id):
+            raise ex.ExtractError("run id must be lowercase hex")
+        outcome = ex.run(report, client, root, active, model=model, effort=effort, budget=budget, run_id=run_id)
     except ex.RunFailed as e:
         ex.write_trace(root, e.trace)
         click.echo(f"run failed: {e}", err=True)
@@ -565,6 +569,108 @@ def agent_author(extraction, run_id, out, root, model, effort, budget, max_rules
     click.echo(f"author: {len(planned['planned'])} planned, {len(planned['skipped'])} skipped, "
                f"{len(passed)} passed; wrote {out}" + (f"; worktree {doc['worktree']}" if doc["worktree"] else ""))
     sys.exit(0 if passed else 1)
+
+
+
+def _origin_repo(root: Path) -> str | None:
+    import subprocess
+
+    r = subprocess.run(["git", "-C", str(root), "remote", "get-url", "origin"], capture_output=True, text=True,
+                       check=False)
+    m = re.search(r"github\.com[:/]([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$", r.stdout.strip())
+    return m.group(1) if m else None
+
+
+@agent.command("pr")
+@click.option("--authoring", type=click.Path(dir_okay=False, path_type=Path), default=Path("build/authoring.json"),
+              show_default=True)
+@click.option("--extraction", type=click.Path(dir_okay=False, path_type=Path), default=Path("build/extraction.json"),
+              show_default=True)
+@click.option("--root", type=click.Path(file_okay=False, path_type=Path), default=Path("."))
+@click.option("--repo", default=None, help="owner/name; default: the origin remote.")
+@click.option("--dry-run", is_flag=True, help="Write the body to build/agent_pr.md; make no GitHub calls.")
+def agent_pr(authoring, extraction, root, repo, dry_run) -> None:
+    """Open one PR with the passed rules, or one issue if none passed (spec 012). Token from
+    FORGE_BOT_TOKEN only. Exit 0 PR opened, 1 issue opened, 2 refused, 3 GitHub unavailable."""
+    from .agent import publish as pub
+    from .agent.extract import write_trace
+    from .agent.github import GitHub, GitHubError, Refused, read_token, redact
+
+    token = ""
+    try:
+        doc = json.loads(authoring.read_text(encoding="utf-8"))
+        ext = json.loads(extraction.read_text(encoding="utf-8"))
+        api = None
+        repo = repo or _origin_repo(root)
+        if not dry_run:
+            if not repo or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+                raise Refused("cannot tell the repository; pass --repo owner/name")
+            token = read_token()
+            api = GitHub(repo, token)
+        out = pub.publish(root, doc, ext, repo=repo or "", api=api, token=token, dry_run=dry_run,
+                          emit=lambda rec: write_trace(root, rec))
+    except (pub.PublishAbort, Refused, OSError, ValueError, KeyError, TypeError) as e:
+        click.echo(f"error: {redact(str(e), token)}", err=True)
+        sys.exit(2)
+    except GitHubError as e:
+        click.echo(f"GitHub unavailable: {redact(str(e), token)}", err=True)
+        sys.exit(3)
+    if dry_run:
+        target = root / "build" / "agent_pr.md"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(out.body, encoding="utf-8")
+        click.echo(f"dry run ({out.kind.removeprefix('dry-run-')}): wrote {target}; no GitHub calls")
+        sys.exit(0 if out.kind == "dry-run-pr" else 1)
+    click.echo(f"{out.kind} #{out.number} opened: {out.url}")
+    sys.exit(0 if out.kind == "pr" else 1)
+
+
+@agent.command("run")
+@click.option("--report", "report_spec", required=True, help="Report file, or an https:// URL.")
+@click.option("--root", type=click.Path(file_okay=False, path_type=Path), default=Path("."))
+@click.option("--model", default="claude-sonnet-5-5", show_default=True)
+@click.option("--effort", type=click.Choice(["low", "medium", "high", "xhigh", "max"]), default="high",
+              show_default=True)
+@click.option("--budget", type=float, default=1.0, show_default=True, help="USD for the whole run.")
+@click.option("--max-rules", type=click.IntRange(1, 10), default=3, show_default=True)
+@click.option("--repo", default=None, help="owner/name; default: the origin remote.")
+@click.option("--dry-run", is_flag=True, help="Stop before GitHub: write build/agent_pr.md instead.")
+@click.option("--cassettes", type=click.Path(file_okay=False, path_type=Path), default=None)
+def agent_run(report_spec, root, model, effort, budget, max_rules, repo, dry_run, cassettes) -> None:
+    """Extract, author and open the PR or issue with one run id and one budget (spec 012 AC-11)."""
+    import uuid
+
+    run_id = uuid.uuid4().hex
+    work = root / "build" / "agent" / run_id
+    ext, auth = work / "extraction.json", work / "authoring.json"
+    common = ["--root", str(root), "--model", model, "--effort", effort, "--budget", str(budget)]
+    if cassettes is not None:
+        common += ["--cassettes", str(cassettes)]
+
+    def step(args: list[str]) -> int:
+        try:
+            main.main(args, standalone_mode=False)
+        except SystemExit as e:
+            return int(e.code or 0)
+        except click.ClickException as e:
+            e.show()
+            return 2
+        return 0
+
+    click.echo(f"run id {run_id}")
+    code = step(["agent", "extract", "--report", report_spec, "--out", str(ext), "--run-id", run_id, *common])
+    if code not in (0, 1) or not ext.exists():
+        sys.exit(code or 1)  # a failed extraction run stops here; "nothing kept" goes on to the issue
+    code = step(["agent", "author", "--extraction", str(ext), "--run-id", run_id, "--out", str(auth),
+                 "--max-rules", str(max_rules), *common])
+    if code not in (0, 1) or not auth.exists():
+        sys.exit(code or 1)
+    args = ["agent", "pr", "--authoring", str(auth), "--extraction", str(ext), "--root", str(root)]
+    if repo:
+        args += ["--repo", repo]
+    if dry_run:
+        args.append("--dry-run")
+    sys.exit(step(args))
 
 
 if __name__ == "__main__":
