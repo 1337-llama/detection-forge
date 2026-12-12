@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from string import Template
 
-from .github import Api, GitHubError, Refused, identity
+from .github import Api, GitHubError, Refused, identity, token_kind
 from .workspace import allowed
 
 RUN_ID = re.compile(r"[0-9a-f]{8,64}")
@@ -271,7 +271,8 @@ def _base(api: Api, repo: str, local_base: str, paths: list[str]) -> tuple[str, 
     return tip, commit["tree"]["sha"]
 
 
-def open_pr(api: Api, repo: str, vetted: Vetted, run_id: str, title: str, body: str, message: str) -> dict:
+def open_pr(api: Api, repo: str, vetted: Vetted, run_id: str, title: str, body: str, message: str,
+            emit=None) -> dict:
     branch = f"agent/{run_id[:12]}"
     parent, base_tree = _base(api, repo, vetted.base_sha, list(vetted.files))
     entries = []
@@ -291,8 +292,12 @@ def open_pr(api: Api, repo: str, vetted: Vetted, run_id: str, title: str, body: 
     _ensure_label(api, repo)
     pr = api.request("POST", f"repos/{repo}/pulls",
                      {"title": title, "head": branch, "base": "main", "body": body, "draft": False})
+    res = {"number": pr["number"], "url": pr.get("html_url"), "branch": branch, "commit": commit["sha"]}
+    if emit:
+        # Recorded before labeling, so a failure below can't hide that the PR exists.
+        emit(pr_record(run_id, kind="pr", branch=branch, number=res["number"], commit=res["commit"]))
     api.request("POST", f"repos/{repo}/issues/{pr['number']}/labels", {"labels": [LABEL]})
-    return {"number": pr["number"], "url": pr.get("html_url"), "branch": branch, "commit": commit["sha"]}
+    return res
 
 
 def open_issue(api: Api, repo: str, title: str, body: str) -> dict:
@@ -311,14 +316,18 @@ class Outcome:
     url: str | None = None
 
 
-def base_bots(root: Path, base_sha: str) -> set[str]:
+def main_bots(api: Api, repo: str) -> set[str]:
+    """The bot list on remote main, not on a local checkout the run could have edited."""
     from ..gate import bots
 
     try:
-        text = _git(root, "show", f"{base_sha}:.github/forge-bots.txt")
-    except PublishAbort:
-        text = ""
-    return bots(text)
+        data = api.request("GET", f"repos/{repo}/contents/.github/forge-bots.txt?ref=main")
+    except GitHubError as e:
+        if e.status == 404:
+            return set()
+        raise
+    content = data.get("content", "") if isinstance(data, dict) else ""
+    return bots(base64.b64decode(content).decode("utf-8", errors="replace"))
 
 
 def publish(root: Path, doc: dict, extraction: dict, *, repo: str, api: Api | None, token: str,
@@ -326,6 +335,8 @@ def publish(root: Path, doc: dict, extraction: dict, *, repo: str, api: Api | No
     run_id = str(doc.get("run_id", ""))
     if not RUN_ID.fullmatch(run_id):
         raise PublishAbort("run id must be lowercase hex")
+    if not dry_run:
+        token_kind(token)  # refuse classic tokens before any call
     passed = [r for r in doc.get("results") or [] if r.get("status") == "passed"]
     techniques = _techniques(passed)
     if not passed:
@@ -333,7 +344,7 @@ def publish(root: Path, doc: dict, extraction: dict, *, repo: str, api: Api | No
         if dry_run:
             return Outcome("dry-run-issue", body)
         assert api is not None
-        identity(api, repo, token, base_bots(root, _git(root, "rev-parse", "HEAD").strip()))
+        identity(api, repo, token, main_bots(api, repo))
         res = open_issue(api, repo, f"agent: no rule passed for run {run_id[:12]}", body)
         if emit:
             emit(pr_record(run_id, kind="issue", number=res["number"]))
@@ -348,7 +359,7 @@ def publish(root: Path, doc: dict, extraction: dict, *, repo: str, api: Api | No
         return Outcome("dry-run-pr", body)
     assert api is not None
     pre = vet(wt, doc, require_trace=False)  # nothing is written to the worktree before it passes
-    identity(api, repo, token, base_bots(root, pre.base_sha))
+    identity(api, repo, token, main_bots(api, repo))
     branch = f"agent/{run_id[:12]}"
     records = run_trace(root, run_id) + [pr_record(run_id, kind="pr", branch=branch, files=len(set(pre.files) | {rel}))]
     path = wt / rel
@@ -356,9 +367,8 @@ def publish(root: Path, doc: dict, extraction: dict, *, repo: str, api: Api | No
     path.write_text(trace_text(records, token), encoding="utf-8")
     vetted = vet(wt, doc)
     message = f"agent: {len(passed)} rule(s) for {techniques}\n\nRun {run_id}. Proposal only; CI and review decide.\n"
-    res = open_pr(api, repo, vetted, run_id, f"agent: {len(passed)} rule(s) for {techniques}", body, message)
-    if emit:
-        emit(pr_record(run_id, kind="pr", branch=branch, number=res["number"], commit=res["commit"]))
+    res = open_pr(api, repo, vetted, run_id, f"agent: {len(passed)} rule(s) for {techniques}", body, message,
+                  emit=emit)
     return Outcome("pr", body, res["number"], res["url"])
 
 
