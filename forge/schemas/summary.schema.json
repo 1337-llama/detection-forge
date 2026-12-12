@@ -309,6 +309,10 @@
               }
             }
           }
+        },
+        "agent_only": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     },

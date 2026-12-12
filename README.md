@@ -96,8 +96,18 @@ Exit codes: 0 at least one behavior kept, 1 none kept (or a refusal or `max_toke
 
 Recording cassettes (maintainer, needs an API key): `uv run forge agent extract --report tests/agent/fixtures/example_corp_report.html --cassettes tests/agent/cassettes --record`. The cassette key hashes the whole request, including the log-source vocabulary read from the installed pySigma pipelines, so a pipeline or prompt change invalidates every cassette and replay fails closed until they're recorded again. When recording, confirm that the token-counting endpoint accepts `output_config`; a 400 there shows up as exit 3.
 
+## Rule drafting (spec 011)
+`forge agent author` takes the extraction from `forge agent extract` and drafts rules for the gaps:
+
+```bash
+uv run forge agent extract --report report.html          # prints the run id
+uv run forge agent author --run-id <run id>              # reads build/extraction.json
+```
+
+Planning is code only: a behavior gets a rule when its log source is supported and its technique is below **tested**, up to `--max-rules` (default 3). For each one, the model returns a rule and synthetic TP events in one call with no tools. Code writes them into a scratch worktree (`build/agent-worktrees/<run id>`, branch `agent/<id>`) under a path allowlist and sets `id`, `status: experimental`, `author` and the ATT&CK tags itself. It adds TN cases on the whole benign baseline, runs lint, convert and the fast tier, and sends errors back (case, file and hit counts only) for up to 5 iterations. The budget is shared with extraction. Agent rules can't use `not` or `|re`. A rule whose only TP evidence is agent-written stays at **tagged** in coverage (DESIGN.md D-24), and the CI comment says so. Opening the PR is spec 012. Worktrees stay until removed: `git worktree remove build/agent-worktrees/<run id>` and `git branch -D agent/<id>` (or `git worktree prune` after deleting `build/`).
+
 ## Next steps
-1. Finish spec 009 (sabotage gate) and spec 010 (recorded cassettes), then specs 011 onward toward v0.1: authoring agent, PRs, eval (see `DESIGN.md` §15).
+1. Spec 012 (agent PRs and issues), then spec 013 (eval) toward v0.1; the maintainer records the spec 010 and 011 cassettes and runs the spec 009 T8 evidence (see `DESIGN.md` §15).
 
 Deploying the ES|QL output: use `pipelines/es_index_template.json` (lowercase-normalized `keyword` strings with a `cased` sub-field, `EventID` as `long`). Without it, matching is case-sensitive and differs from Sigma ([ADR-0006](docs/adr/0006-case-insensitive-esql.md)).
 

@@ -72,8 +72,11 @@ def _coverage_section(cov_dir: Path) -> dict:
     keep = ("technique", "name", "old", "new")
     changes = [{k: (str(c[k])[:200]) for k in keep if k in c} for c in diff.get("changes", [])
                if isinstance(c, dict)][:1000]
+    agent, aerr = _read_json(cov_dir / "agent_only.json")
+    agent_rules = agent.get("rules") if aerr is None and isinstance(agent, dict) else None
     return {"ok": True, "error": None, "counts": counts, "gained": int(diff.get("gained", 0)),
-            "lost": int(diff.get("lost", 0)), "changes": changes}
+            "lost": int(diff.get("lost", 0)), "changes": changes,
+            "agent_only": len(agent_rules) if isinstance(agent_rules, list) else 0}
 
 
 def _sabotage_section(path: Path) -> dict:
@@ -173,8 +176,10 @@ def render(data: dict | None, problem: str | None = None) -> str:
         c = cov["counts"]
         delta = f"; {cov['gained']} gained, {cov['lost']} lost" if cov["changes"] else ""
         warn = " ⚠️" if cov["lost"] else ""
+        agent = (f"; {cov['agent_only']} agent rule(s) on synthetic evidence only, kept at tagged"
+                 if cov.get("agent_only") else "")
         lines.append(f"| Coverage | {'✅ built' if cov['ok'] else '❌ fail'} | {c['validated']} validated, "
-                     f"{c['tested']} tested, {c['tagged']} tagged{delta}{warn} |")
+                     f"{c['tested']} tested, {c['tagged']} tagged{delta}{agent}{warn} |")
     sab = data.get("sabotage")
     if sab is not None:
         if sab.get("error"):

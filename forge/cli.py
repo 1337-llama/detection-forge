@@ -226,7 +226,11 @@ def coverage(root, out, results_path, diff_ref, attack_lock) -> None:
     titles = {r.rule_id: r.title for r in rules}
     out.mkdir(parents=True, exist_ok=True)
     (out / "layer.json").write_text(cov.dump_json(cov.layer(techs, titles)), encoding="utf-8")
-    (out / "summary.md").write_text(cov.summary_md(techs, names, rules, change), encoding="utf-8")
+    agent_rules = [r for r in rules if r.status not in cov.UNTESTED_STATUSES and cov.agent_only(root, r, cases_)]
+    (out / "agent_only.json").write_text(
+        cov.dump_json({"rules": [{"rule_id": r.rule_id, "file": r.file} for r in agent_rules]}), encoding="utf-8")
+    (out / "summary.md").write_text(
+        cov.summary_md(techs, names, rules, change, {r.rule_id for r in agent_rules}), encoding="utf-8")
     if change is not None:
         (out / "diff.json").write_text(cov.dump_json(change), encoding="utf-8")
     counts = {lvl: sum(t.level == i for t in techs.values()) for i, lvl in enumerate(cov.LEVELS) if i}
@@ -483,8 +487,84 @@ def agent_extract(report_spec, out, root, model, effort, budget, cassettes, reco
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(outcome.extraction, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     e = outcome.extraction
-    click.echo(f"extract: {e['kept']} kept, {len(e['dropped'])} dropped ({e['model']}); wrote {out}")
+    click.echo(f"extract: {e['kept']} kept, {len(e['dropped'])} dropped ({e['model']}); wrote {out}; "
+               f"run id {outcome.trace['run_id']}")
     sys.exit(0 if e["kept"] else 1)
+
+
+@agent.command("author")
+@click.option("--extraction", type=click.Path(dir_okay=False, path_type=Path), default=Path("build/extraction.json"),
+              show_default=True)
+@click.option("--run-id", required=True, help="Run id printed by `forge agent extract` (joins the budget).")
+@click.option("--out", type=click.Path(dir_okay=False, path_type=Path), default=Path("build/authoring.json"))
+@click.option("--root", type=click.Path(file_okay=False, path_type=Path), default=Path("."))
+@click.option("--model", default="claude-sonnet-5-5", show_default=True)
+@click.option("--effort", type=click.Choice(["low", "medium", "high", "xhigh", "max"]), default="high",
+              show_default=True)
+@click.option("--budget", type=float, default=1.0, show_default=True, help="USD for the whole run, extraction included.")
+@click.option("--max-rules", type=click.IntRange(1, 10), default=3, show_default=True)
+@click.option("--max-iterations", type=click.IntRange(1, 10), default=5, show_default=True)
+@click.option("--cassettes", type=click.Path(file_okay=False, path_type=Path), default=None,
+              help="Replay recorded responses from this directory (no API calls).")
+@click.option("--record", is_flag=True, help="With --cassettes: call the API for missing cassettes and save them.")
+@click.option("--attack-lock", type=click.Path(dir_okay=False, path_type=Path), default=DEFAULT_LOCK)
+def agent_author(extraction, run_id, out, root, model, effort, budget, max_rules, max_iterations, cassettes, record,
+                 attack_lock) -> None:
+    """Plan gaps in code and draft rules for them (spec 011). Exit 0 at least one rule passed,
+    1 none, 2 configuration or guard error, 3 API unavailable."""
+    from .agent import author as au
+    from .agent import plan as pl
+    from .agent.extract import ExtractError, supported_log_sources, write_trace
+    from .agent.model import AnthropicClient, CassetteClient, CassetteMissing, ModelError
+    from .agent.workspace import Workspace, WorkspaceAbort
+    from .attack import load_technique_tactics
+    from . import coverage as cov
+
+    if record and cassettes is None:
+        raise click.UsageError("--record needs --cassettes")
+    try:
+        data = json.loads(extraction.read_text(encoding="utf-8"))
+        lock = AttackLock.load(attack_lock)
+        active = load_techniques(lock, root)
+        tactics = load_technique_tactics(lock, root)
+        rules = cov.load_rules(root)
+        cases_, results = _fast_results(root)
+        techs = cov.compute(root, rules, cases_, results)
+        levels = {t: (v.level, [r for r, _, _ in v.rules]) for t, v in techs.items()}
+        planned = pl.plan(data, levels, tactics, supported_log_sources(), max_rules)
+        doc = {"run_id": run_id, "model": model, "prompt_version": au.PROMPT_VERSION, "worktree": None,
+               "branch": None, "plan": planned, "results": [], "cost_usd": 0.0, "budget_usd": budget}
+        if planned["planned"]:
+            au.spent_on_extraction(root, run_id)  # AC-13: fail closed before creating anything
+            if cassettes is not None:
+                client = CassetteClient(cassettes, AnthropicClient() if record else None)
+            else:
+                client = AnthropicClient()
+            ws = Workspace.create(root, run_id)
+            doc["worktree"], doc["branch"] = str(ws.path), ws.branch
+            res, _trace, spent = au.run(data, planned, ws, client, root, active, run_id, budget=budget,
+                                        model=model, effort=effort, max_iterations=max_iterations,
+                                        emit=lambda rec: write_trace(root, rec))
+            doc["results"] = [r.__dict__ | {"cost_usd": None if r.cost_usd == float("inf") else r.cost_usd}
+                              for r in res]
+            doc["cost_usd"] = None if any(r.cost_usd == float("inf") for r in res) else spent
+        else:
+            write_trace(root, {"run_id": run_id, "step": "plan", "model": None, "input_tokens": 0,
+                               "output_tokens": 0, "cost_usd": 0.0, "tool_calls": [], "errors": [],
+                               "outputs": {"planned": 0, "skipped": len(planned["skipped"])}})
+    except (WorkspaceAbort, ExtractError, AttackDataError, CassetteMissing, cov.CoverageError, OSError,
+            ValueError) as e:
+        click.echo(f"error: {e}", err=True)
+        sys.exit(2)
+    except ModelError as e:
+        click.echo(f"model unavailable: {e}", err=True)
+        sys.exit(3)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    passed = [r for r in doc["results"] if r["status"] == "passed"]
+    click.echo(f"author: {len(planned['planned'])} planned, {len(planned['skipped'])} skipped, "
+               f"{len(passed)} passed; wrote {out}" + (f"; worktree {doc['worktree']}" if doc["worktree"] else ""))
+    sys.exit(0 if passed else 1)
 
 
 if __name__ == "__main__":

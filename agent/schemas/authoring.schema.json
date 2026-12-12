@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "forge agent author output (spec 011 AC-14)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["run_id", "model", "prompt_version", "worktree", "branch", "plan", "results", "cost_usd", "budget_usd"],
+  "properties": {
+    "run_id": {"type": "string"},
+    "model": {"type": "string"},
+    "prompt_version": {"type": "string"},
+    "worktree": {"type": ["string", "null"]},
+    "branch": {"type": ["string", "null"]},
+    "budget_usd": {"type": "number", "minimum": 0},
+    "cost_usd": {"type": ["number", "null"]},
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["planned", "skipped"],
+      "properties": {
+        "planned": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["index", "technique", "log_source", "tactic", "tactic_dir", "confidence"],
+          "properties": {
+            "index": {"type": "integer", "minimum": 0}, "technique": {"type": "string"},
+            "log_source": {"type": "string"}, "tactic": {"type": "string"}, "tactic_dir": {"type": "string"},
+            "confidence": {"type": "number"}}}},
+        "skipped": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["index", "reason", "detail"],
+          "properties": {
+            "index": {"type": "integer", "minimum": 0},
+            "reason": {"enum": ["not_detectable", "already_tested", "duplicate", "over_cap"]},
+            "detail": {"type": "string"}}}}
+      }
+    },
+    "results": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["index", "technique", "log_source", "status", "iterations", "files", "errors", "rationale",
+                   "false_positives", "cost_usd"],
+      "properties": {
+        "index": {"type": "integer", "minimum": 0}, "technique": {"type": "string"},
+        "log_source": {"type": "string"}, "status": {"enum": ["passed", "failed", "budget", "refused"]},
+        "iterations": {"type": "integer", "minimum": 0}, "files": {"type": "array", "items": {"type": "string"}},
+        "errors": {"type": "array", "items": {"type": "string"}}, "rationale": {"type": "string"},
+        "false_positives": {"type": "string"}, "cost_usd": {"type": ["number", "null"]}}}}
+  }
+}
