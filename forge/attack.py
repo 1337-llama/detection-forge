@@ -65,6 +65,34 @@ def load_techniques(lock: AttackLock, root: Path) -> frozenset[str]:
     return frozenset(ids)
 
 
+def load_technique_tactics(lock: AttackLock, root: Path) -> dict[str, list[str]]:
+    """Return {technique ID: [tactic shortnames]} for active techniques, in kill-chain order.
+
+    Kill-chain order is the enterprise matrix's `tactic_refs` order; tactics the matrix doesn't
+    list keep the bundle's own order after the listed ones.
+    """
+    active = load_techniques(lock, root)
+    bundle = json.loads(bundle_path(lock, root).read_text(encoding="utf-8"))
+    objs = bundle.get("objects", [])
+    by_id = {o.get("id"): o for o in objs}
+    order: list[str] = []
+    for o in objs:
+        if o.get("type") == "x-mitre-matrix" and not o.get("revoked"):
+            order += [str(by_id.get(ref, {}).get("x_mitre_shortname", "")) for ref in o.get("tactic_refs", [])]
+    rank = {s: i for i, s in enumerate(order) if s}
+    out: dict[str, list[str]] = {}
+    for obj in objs:
+        if obj.get("type") != "attack-pattern" or obj.get("revoked") or obj.get("x_mitre_deprecated"):
+            continue
+        phases = [p["phase_name"] for p in obj.get("kill_chain_phases", [])
+                  if p.get("kill_chain_name") == "mitre-attack" and p.get("phase_name")]
+        for ref in obj.get("external_references", []):
+            tid = str(ref.get("external_id", "")).upper()
+            if ref.get("source_name") == "mitre-attack" and tid in active:
+                out[tid] = sorted(dict.fromkeys(phases), key=lambda p: (rank.get(p, len(rank)), phases.index(p)))
+    return out
+
+
 def load_technique_names(lock: AttackLock, root: Path) -> dict[str, str]:
     """Return {technique ID: name} for active techniques, from the hash-checked bundle."""
     active = load_techniques(lock, root)  # verifies presence and hash

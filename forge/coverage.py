@@ -6,6 +6,8 @@ Level rules (DESIGN.md D-12):
   (a case with no result counts as not passing).
 - validated (3): tested, and a passing TP case reads only fixtures whose committed
   sidecar says `lab` or `public-dataset`. Pointers stop at tested (no `source` field).
+A TP case whose fixtures are all agent-written (under fixtures/synthetic/agent/ or with
+`origin: agent`) does not count: such a rule stays at tagged (D-24, spec 011 AC-11).
 Sub-techniques are scored at their own ID; parents are never rolled up.
 Only fast-tier (`sqlite`) results count (D-13).
 """
@@ -26,6 +28,7 @@ from .cases import UNTESTED_STATUSES, Case, is_pointer
 
 LEVELS = ("none", "tagged", "tested", "validated")
 VALIDATING_SOURCES = frozenset({"lab", "public-dataset"})
+AGENT_FIXTURE_DIR = "fixtures/synthetic/agent/"
 TAG_RE = re.compile(r"^attack\.(t\d{4}(?:\.\d{3})?)$", re.IGNORECASE)
 DIFF_PATHS = ("rules", "tests/cases", "tests/benign", "fixtures", "pipelines")
 NAVIGATOR_VERSION = "5.3.2"  # attack-navigator nav-app/package.json; layer 4.5 per globals.ts (spec 008 T7)
@@ -86,6 +89,26 @@ def fixture_validates(root: Path, fixture: str) -> bool:
     return isinstance(meta, dict) and meta.get("source") in VALIDATING_SOURCES
 
 
+def fixture_agent_written(root: Path, fixture: str) -> bool:
+    """D-24: by path OR by the sidecar's origin, so neither a move nor a sidecar edit lifts the cap."""
+    if fixture.startswith(AGENT_FIXTURE_DIR):
+        return True
+    if is_pointer(fixture) or not fixture.endswith(".jsonl"):
+        return False
+    side = root / (fixture[: -len(".jsonl")] + ".provenance.yml")
+    try:
+        meta = yaml.safe_load(side.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return False
+    return isinstance(meta, dict) and str(meta.get("origin", "")).strip().lower() == "agent"
+
+
+def agent_only(root: Path, rule: Rule, cases: list[Case]) -> bool:
+    """True when the rule has TP cases and every one reads only agent-written fixtures."""
+    tps = [c for c in cases if c.rule_id == rule.rule_id and c.kind == "true_positive"]
+    return bool(tps) and all(all(fixture_agent_written(root, fx) for fx in case_fixtures(c)) for c in tps)
+
+
 def case_fixtures(c: Case) -> list[str]:
     """Every fixture a case reads. One today (test_case.schema.json); a list keeps the
     'all fixtures must validate' rule correct if multi-fixture cases are added."""
@@ -98,7 +121,8 @@ def rule_level(root: Path, rule: Rule, cases: list[Case], status: dict[tuple[str
     mine = [c for c in cases if c.rule_id == rule.rule_id]
     if any(status.get((c.rule_id, c.name)) != "pass" for c in mine):
         return 1
-    tps = [c for c in mine if c.kind == "true_positive"]
+    tps = [c for c in mine if c.kind == "true_positive"
+           and not all(fixture_agent_written(root, fx) for fx in case_fixtures(c))]
     if not tps:
         return 1
     if any(all(fixture_validates(root, fx) for fx in case_fixtures(c)) for c in tps):
@@ -185,7 +209,7 @@ def _md(text: str) -> str:
 
 
 def summary_md(techs: dict[str, Technique], names: dict[str, str], rules: list[Rule],
-               change: dict | None) -> str:
+               change: dict | None, agent_only_ids: frozenset[str] | set[str] = frozenset()) -> str:
     counts = {lvl: sum(t.level == i for t in techs.values()) for i, lvl in enumerate(LEVELS) if i}
     lines = ["# ATT&CK coverage", "",
              ("Levels follow DESIGN.md D-12: **tagged** (an active rule carries the tag), "
@@ -203,7 +227,8 @@ def summary_md(techs: dict[str, Technique], names: dict[str, str], rules: list[R
     stems = {r.rule_id: Path(r.file).stem for r in rules}
     lines += ["", "## Techniques", "", "| Technique | Name | Level | Rules |", "|---|---|---|---|"]
     for tid, t in techs.items():
-        rl = ", ".join(f"`{stems.get(r, r)}` ({LEVELS[lvl]})" for r, _, lvl in t.rules)
+        rl = ", ".join(f"`{stems.get(r, r)}` ({LEVELS[lvl]}{'; agent, synthetic only' if r in agent_only_ids else ''})"
+                       for r, _, lvl in t.rules)
         lines.append(f"| {tid} | {_md(names.get(tid, ''))} | {LEVELS[t.level]} | {rl} |")
     excluded = [r for r in rules if r.status in UNTESTED_STATUSES]
     lines += ["", "## Rules excluded by status", ""]

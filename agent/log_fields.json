@@ -1,0 +1,13 @@
+{
+  "note": "Field names shown to the authoring model per log source (spec 011 AC-5). These are the native Sysmon and Windows Security event field names that the seed rules, fixtures and pipelines/forge.yml use (Sysmon schema; Windows Security auditing event docs). Channel and EventID are filled in by code for Sysmon categories.",
+  "fields": {
+    "windows/process_creation": ["Image", "OriginalFileName", "CommandLine", "ParentImage", "ParentCommandLine", "User", "IntegrityLevel", "CurrentDirectory", "Hashes", "Product", "Company", "Description"],
+    "windows/process_access": ["SourceImage", "TargetImage", "GrantedAccess", "CallTrace", "SourceUser", "TargetUser"],
+    "windows/file_event": ["Image", "TargetFilename", "User"],
+    "windows/registry_set": ["Image", "TargetObject", "Details", "EventType", "User"],
+    "windows/registry_event": ["Image", "TargetObject", "Details", "EventType", "User"],
+    "windows/image_load": ["Image", "ImageLoaded", "Signed", "Signature", "OriginalFileName"],
+    "windows/network_connection": ["Image", "DestinationIp", "DestinationPort", "DestinationHostname", "Initiated", "User"],
+    "windows/security": ["EventID", "SubjectUserName", "SubjectDomainName", "TargetUserName", "TargetDomainName", "ServiceName", "TicketEncryptionType", "TicketOptions", "IpAddress", "ObjectName", "ObjectType", "AccessMask", "Properties", "ProcessName", "OldUacValue", "NewUacValue", "UserAccountControl"]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rule_yaml", "tp_events", "rationale", "false_positives"],
+  "properties": {
+    "rule_yaml": {"type": "string"},
+    "tp_events": {"type": "array", "items": {"type": "string"}},
+    "rationale": {"type": "string"},
+    "false_positives": {"type": "string"}
+  }
+}
