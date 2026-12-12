@@ -47,6 +47,9 @@ class FakeGitHub:
     def request(self, method, path, body=None):
         self.log.append((method, path, body))
         p = path.split("?")[0].removeprefix(f"repos/{NAME}/")
+        if (method, p) == ("GET", "contents/.github/forge-bots.txt"):
+            import base64
+            return {"content": base64.b64encode(b"claude  # bot\n").decode()}
         if (method, p) == ("GET", "user"):
             return {"login": self.login}
         if (method, p) == ("GET", "installation/repositories"):
@@ -367,3 +370,26 @@ def test_agent_run_chains_to_dry_run(repo, tmp_path, monkeypatch):
     run_id = r.output.split("run id ")[1].split()[0]
     steps = [json.loads(x)["step"] for x in (repo / f"agent/traces/{run_id}.jsonl").read_text().splitlines()]
     assert steps == ["extract", "plan", "author", "author-result"]
+
+
+def test_bot_list_comes_from_remote_main(repo):
+    ws, doc = authored(repo, resp())
+    (repo / ".github/forge-bots.txt").write_text("the-maintainer\n")  # local edits don't count
+    api = FakeGitHub(ws.base_sha, login="the-maintainer")
+    with pytest.raises(Refused):
+        go(repo, doc, api)
+
+
+def test_pr_number_recorded_even_if_labeling_fails(repo):
+    ws, doc = authored(repo, resp())
+
+    class NoLabels(FakeGitHub):
+        def request(self, method, path, body=None):
+            if path.endswith("/7/labels"):
+                raise GitHubError("down", 502)
+            return super().request(method, path, body)
+
+    with pytest.raises(GitHubError):
+        go(repo, doc, NoLabels(ws.base_sha))
+    last = json.loads((repo / f"agent/traces/{RUN}.jsonl").read_text().splitlines()[-1])
+    assert last["step"] == "pr" and last["outputs"]["number"] == 7

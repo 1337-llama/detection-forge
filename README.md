@@ -120,8 +120,8 @@ Before it sends anything, code checks the worktree: only **added**, regular, non
 
 | Kind | Setup | Identity check before any write |
 |---|---|---|
-| GitHub App installation token (`ghs_`) | A private GitHub App installed on this repository only, with Contents, Pull requests and Issues set to read and write, Metadata set to read, and no Workflows or Administration permission | `GET /installation/repositories` must list this repository and nothing else |
-| Fine-grained token (`github_pat_`) | Only when the repository is owned by an organization the bot account belongs to. GitHub doesn't support fine-grained tokens on a personal repository where the token holder is only a collaborator | `GET /user` must return a login listed in `.github/forge-bots.txt` on `main` |
+| GitHub App installation token (`ghs_`) | A private GitHub App installed on this repository only. Give it exactly these repository permissions: Contents, Pull requests and Issues (read and write) and Metadata (read). Leave every other permission off, including Workflows, Administration and Actions | `GET /installation/repositories` must list this repository and nothing else |
+| Fine-grained token (`github_pat_`) | Only when the repository is owned by an organization the bot account belongs to. GitHub doesn't support fine-grained tokens on a personal repository where the token holder is only a collaborator | `GET /user` must return a login listed in `.github/forge-bots.txt`, read from remote `main` through the API |
 
 Adding a login to `.github/forge-bots.txt` is flagged by the sabotage check (SB030), so the maintainer approves that change. Installation tokens expire after an hour. Minting them is left to the maintainer's own tooling for now.
 
