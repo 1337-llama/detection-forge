@@ -138,6 +138,12 @@ def build_request(behavior: dict, target: dict, wt: Path, root: Path, model: str
     }
 
 
+def references(extraction: dict) -> list[str]:
+    """Spec 012 AC-6: the rule's references come from code (the report URL), never from the model."""
+    url = str((extraction.get("report") or {}).get("url") or "")
+    return [url] if url.startswith("https://") else []
+
+
 def feedback(errors: list[str]) -> str:
     text = ("Your last answer did not pass validation. Fix these problems and answer again in full:\n"
             + "\n".join(f"- {e}" for e in errors))
@@ -158,6 +164,8 @@ def validate(ws: Workspace, cand: Candidate, active: frozenset[str] | set[str]) 
     schema_path = Path(__file__).resolve().parents[1] / "data" / "sigma-detection-rule-schema.json"
     ctx = LintContext(root=wt, schema=json.loads(schema_path.read_text(encoding="utf-8")), techniques=active)
     for f in run_lint(collect_rule_files([wt / cand.rule_rel], wt), ctx):
+        if f.code == "DF060":
+            continue  # the trace is committed by `forge agent pr` (spec 012), after validation
         errors.append(f"lint {f.code} {f.path}: {f.message}".strip())
     if errors:
         return errors
@@ -247,7 +255,10 @@ def author_one(behavior: dict, target: dict, ws: Workspace, client: ModelClient,
                 if not errors:
                     errors = validate(ws, cand, active)
         trace.append({**record, "step": "author-result", "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0,
-                      "outputs": {"passed": not errors, "errors": len(errors)}, "errors": errors[:20]})
+                      "outputs": {"passed": not errors, "errors": len(errors),
+                              # DF060 (spec 012 AC-10) looks for passed files here.
+                              "files": list(cand.written) if not errors else []},
+                  "errors": errors[:20]})
         if not errors:
             res.status, res.files, res.errors = "passed", list(cand.written), []
             return res
@@ -267,6 +278,7 @@ def run(extraction: dict, planned: dict, ws: Workspace, client: ModelClient, roo
     price(load_prices(root), model)  # unknown model: exit 2 before any call
     spent = spent_on_extraction(root, run_id)
     remaining = budget - spent
+    ws.references = references(extraction)
     trace = TraceLog(emit)
     trace.append({"run_id": run_id, "step": "plan", "model": None, "input_tokens": 0, "output_tokens": 0,
                           "cost_usd": 0.0, "tool_calls": [], "errors": [],

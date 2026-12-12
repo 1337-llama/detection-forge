@@ -197,4 +197,35 @@ def _needs_data(check):
 PER_FILE_CHECKS = [yaml_parse] + [
     _needs_data(c) for c in (sigma_schema, pysigma_parse, conventions, attack_tags, tactic_tag, regex_safety)
 ]
-CROSS_FILE_CHECKS = [duplicate_ids]
+def traced_agent_files(root) -> set[str]:
+    """Files listed by passed `author-result` records in committed traces (agent/runs/*.jsonl)."""
+    import json
+
+    found: set[str] = set()
+    runs = root / "agent" / "runs"
+    for p in sorted(runs.glob("*.jsonl")) if runs.is_dir() else []:
+        for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            out = rec.get("outputs") if isinstance(rec, dict) else None
+            if rec.get("step") == "author-result" and isinstance(out, dict) and out.get("passed") is True:
+                found.update(f for f in out.get("files") or [] if isinstance(f, str))
+    return found
+
+
+def agent_trace(rule_files: list[RuleFile], ctx: LintContext) -> list[Finding]:
+    """DF060 (spec 012 AC-10, D-28): an `agent_` rule needs a committed trace record that lists it.
+
+    Presence only: anyone can write a JSONL file, so review still reads the trace.
+    """
+    agent = [rf for rf in rule_files if rf.rel.startswith("rules/") and rf.rel.rsplit("/", 1)[-1].startswith("agent_")]
+    if not agent:
+        return []
+    traced = traced_agent_files(ctx.root)
+    return [_f(rf, "DF060", "", "no agent/runs/*.jsonl author-result record lists this file")
+            for rf in agent if rf.rel not in traced]
+
+
+CROSS_FILE_CHECKS = [duplicate_ids, agent_trace]

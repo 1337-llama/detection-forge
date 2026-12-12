@@ -13,4 +13,5 @@ CODES: dict[str, str] = {
     "DF030": "regular expression is unsafe",
     "DF040": "rule id is used by more than one file",
     "DF050": "rule at status test or stable is not at coverage level validated",
+    "DF060": "agent rule has no committed run trace",
 }

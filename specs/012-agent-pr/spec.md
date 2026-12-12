@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Ready |
+| Status | In progress (built; needs the maintainer's GitHub identity setup) |
 | Traces to | FR-011, FR-012, NFR-003, NFR-005, T-01, T-03, T-07, T-11, ADR-0004, DESIGN.md §5.7, §6.4, §8.5, §11, D-26, D-27, D-28 |
 | Milestone | M4 |
 | Depends on | Specs 009 (gate, `forge-bots.txt`), 010 (extraction, traces), 011 (authoring worktree, `authoring.json`) |
@@ -27,6 +27,7 @@ flowchart LR
 ### Credentials (D-26)
 - AC-1: THE command SHALL read the token only from `FORGE_BOT_TOKEN`, never from arguments or files, and SHALL never write it to output, traces or errors. Before any write it SHALL call `GET /user` and refuse (exit 2) unless the login is listed in the base `.github/forge-bots.txt`, so that a maintainer token can't be used by mistake and the agent's account can never count as a reviewer or signer for the gate (spec 009).
 - AC-2: The documented token scope (README) SHALL be a fine-grained token on this repository only, with Contents and Pull requests read and write, Issues read and write, and Metadata read; no Workflows, Administration or Actions. VERIFY in T1: that fine-grained tokens without the Workflows permission can't create or update files under `.github/workflows/`. VERIFY in T1: whether a bot user can get a fine-grained token for a repository owned by another personal account (fine-grained tokens may reach only repositories owned by their resource owner). IF it can't, THEN the fallback is a GitHub App installed on this repository only, with the same permissions and its installation token in `FORGE_BOT_TOKEN`; a classic repo-scoped token is not an option (its `repo` scope reaches every repository the account can).
+  - T1 result (2026-12-12): GitHub's "Managing your personal access tokens" page says a fine-grained token is limited to resources owned by its resource owner and lists contributing as a collaborator as a current gap, so a bot user **cannot** use one on this personal repository. The command therefore also accepts a GitHub App installation token (`ghs_`), which must reach this repository only (`GET /installation/repositories`), and refuses classic, OAuth and user-to-server tokens. The page lists `workflows` as a separate write permission, so a token without it can't change workflow files (still to confirm against the live API during the maintainer's first run).
 
 ### Path guard (NFR-003)
 - AC-3: Before creating anything, code SHALL check that `run_id` is lowercase hex, list the worktree's changes against the base commit, and refuse (exit 2) unless every change is an **added** regular file matching the spec 011 allowlist or `agent/runs/<run_id>.jsonl`, every added rule file is named in a `passed` result of `authoring.json`, and every added case and fixture file belongs to one of those passed rules (no orphans). Files of failed behaviors SHALL already be gone (spec 011); IF any remain, THEN the run aborts. Symlinks, executables, submodules and directories that aren't plain are refused.
@@ -42,7 +43,7 @@ flowchart LR
 - AC-8: WHEN no behavior passed (including when nothing was planned), THE command SHALL open one issue labeled `agent` with the extraction summary (behaviors, ATT&CK IDs, quotes in fenced blocks), the plan's skip reasons, each failed behavior's last errors (as produced by spec 011, so no fixture content), cost and the run id. No branch is created.
 
 ### Trace (D-28, NFR-005)
-- AC-9: THE PR commit SHALL include `agent/runs/<run_id>.jsonl`: every trace record for the run id (extract, plan, author, author-result, and one `step: "pr"` record with the PR number), as written by specs 010 and 011, which hold hashes and counts but no report text, prompts' report content, or secrets. Code SHALL refuse to commit a trace that contains the token value or any line over 64 KB.
+- AC-9: THE PR commit SHALL include `agent/runs/<run_id>.jsonl`: every trace record for the run id (extract, plan, author, author-result, and one `step: "pr"` record with the branch; the PR number is known only after the commit, so it goes to the local trace in a second `pr` record), as written by specs 010 and 011, which hold hashes and counts but no report text, prompts' report content, or secrets. Code SHALL refuse to commit a trace that contains the token value or any line over 64 KB.
 - AC-10: `forge lint` SHALL report a new code `DF060` for any rule whose file name starts with `agent_` when no `agent/runs/*.jsonl` record of step `author-result` lists that file. This is the CI half of NFR-005: an agent rule can't arrive without its trace, whoever opens the PR. DF060 checks that a trace is present, not that it is authentic: anyone can write a JSONL file, so review still reads it.
 
 ### End to end
@@ -50,9 +51,9 @@ flowchart LR
 - AC-12: Tests SHALL use a fake GitHub API (recorded request and response pairs; no network) to cover: a PR with two rules; the issue path; a non-bot token (refused); a worktree with a modified existing file, an extra file outside the allowlist, a leftover failed file, a symlink, an executable file, an orphan case or fixture, or a non-hex run id (all refused); tree entries all mode `100644`; `main` moved with and without a path clash; hostile rationale text containing backticks, `@` mentions, image and link markdown, and bidi controls (all inert or stripped in the body); the token never appearing in output or the committed trace; `DF060` with and without a trace; `--dry-run` making no calls.
 
 ## Known limitations
-- **Commits are probably unsigned.** VERIFY in T1: whether commits created through the Git Data API with a user or App token are signed by GitHub. The design does not rely on it; branch rules should not require signed commits on `agent/*` branches.
+- **Commits are unsigned.** T1: GitHub's REST docs for creating a commit describe only a caller-supplied `signature` and show `"reason": "unsigned"` otherwise, so the design doesn't rely on signing; branch rules should not require signed commits on `agent/*` branches.
 - **Review is still the control.** The PR shows rationale and evidence, but whether a rule is any good is the reviewer's call; CI only proves it fires on its own synthetic events and stays quiet on the benign baseline.
-- **One account per bot.** A dedicated machine account is the simplest identity for v0.1. VERIFY in T1: GitHub's terms on machine accounts (one free machine account per person). A GitHub App is the v0.2 alternative.
+- **Identity depends on who owns the repository.** On a personal repository only the GitHub App path works (T1). A bot user with a fine-grained token works only if the repository moves to an organization; VERIFY then: GitHub's terms on machine accounts.
 
 ## Out of scope
 - Running the agent as a GitHub Action (v0.2; DESIGN §2.3 keeps it a local CLI because an Action needs an API key in CI).
