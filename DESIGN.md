@@ -4,8 +4,8 @@
 | Field | Value |
 |---|---|
 | Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
-| Version | 1.12 |
-| Last updated | 2026-12-11 |
+| Version | 1.13 |
+| Last updated | 2026-12-12 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
 
@@ -14,6 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.13 | 2026-12-12 | §4.4, §5.4, §8.1, §14, §15: spec 011 written; planning is code only (D-22); authoring is a tool-less structured call per behavior with code-side writes (D-23); agent-synthetic-only TP evidence stays at `tagged` (D-24, amends D-12); validation runs in-process without a container (D-25) |
 | 1.12 | 2026-12-11 | §5.5, §14: the maintainer decided D-15; the solo-maintainer gate path is a signed, empty acknowledgement commit at the head, checked against a key list on the base commit ([ADR-0007](docs/adr/0007-signed-acknowledgement-commit.md)) |
 | 1.11 | 2026-12-10 | §6.3, §8.2, §14, §15: spec 010 written; extraction is one tool-less call with code-side fetch (D-18), server-side refusal fallback (D-19), quote normalization (D-20), code-computed detectability and log-source vocabulary (D-21) |
 | 1.10 | 2026-12-10 | §5.5, §6.1, §14, §15: spec 009 written; author acknowledgement replaces the signed-commit solo path (D-15); gate runs base tooling (D-16); promotion requires coverage level 3 (D-17) |
@@ -191,7 +192,7 @@ sequenceDiagram
   P->>L: 1. extract behaviors (JSON schema)
   P->>P: check quotes appear verbatim; validate ATT&CK IDs
   P->>T: coverage_lookup + log source check
-  P->>L: 2. plan: which gaps are detectable?
+  P->>P: 2. plan in code: gaps below tested with a supported log source (D-22)
   loop until pass or budget exhausted
     P->>L: 3. author rule + synthetic fixtures
     P->>T: run_forge(lint, convert, test)
@@ -231,7 +232,7 @@ sequenceDiagram
 - Parse `attack.t*` tags into a technique set. For each technique compute: `tagged` (any rule), `tested` (a rule with a passing TP), `validated` (a passing TP on a non-synthetic fixture).
 - Emit a Navigator **v4.5** layer for domain `enterprise-attack`, ATT&CK version 20, with scores 1/2/3 and a three-color gradient, plus `coverage/summary.md` and a diff against the base ref (techniques that gained or lost a level).
 - Output is deterministic: sorted techniques, no timestamps in the layer body (NFR-002).
-- Level rules (D-12, spec 008): only rules not `unsupported`/`deprecated` count; `tested` also needs no failing case on the rule; `validated` needs every fixture of a passing TP case to be `lab` or `public-dataset` (pointers stop at `tested`). Sub-techniques are scored at their own ID with no roll-up to the parent. Levels come from fast-tier results only (D-13).
+- Level rules (D-12, spec 008): only rules not `unsupported`/`deprecated` count; `tested` also needs no failing case on the rule; `validated` needs every fixture of a passing TP case to be `lab` or `public-dataset` (pointers stop at `tested`). Sub-techniques are scored at their own ID with no roll-up to the parent. Levels come from fast-tier results only (D-13). A TP case whose fixtures are all agent-written (path under `fixtures/synthetic/agent/` or `origin: agent`) counts only as `tagged` (D-24, spec 011).
 
 ### 5.5 Sabotage check (FR-017)
 - Compare old and new versions of every changed rule using pySigma's parsed form. A change is **purely additive** only if it adds a new selection joined by `or`, adds values to a positive selection, or adds references/metadata. Everything else in `detection` or `logsource` is flagged, including: a new `not` branch or filter; values added to a filter; values removed from a selection; a field added to a selection (an extra AND); a tighter modifier (`contains` → `startswith`/`endswith`/exact, adding `|all`); `1 of` → `all of`; any `logsource` change.
@@ -254,8 +255,8 @@ sequenceDiagram
 | `fetch_report` | Download a URL or read text; convert HTML to text | Output is **untrusted**: active content stripped, wrapped in delimiters, never executed; max 200 KB |
 | `attack_lookup` | Technique metadata from the pinned ATT&CK bundle | Read-only, local data |
 | `coverage_lookup` | Existing rules and coverage level per technique | Read-only |
-| `write_rule` / `write_fixture` | Write files in a scratch worktree | Path allowlist: `rules/`, `tests/cases/`, `fixtures/synthetic/` only |
-| `run_forge` | lint / convert / fast test | Runs in the agent container; no network |
+| `write_rule` / `write_fixture` | Write files in a scratch worktree | Called by code, not the model (D-23). Path allowlist: `rules/<tactic dir>/agent_*`, `tests/cases/agent_*`, `fixtures/synthetic/agent/` only; add-only |
+| `run_forge` | lint / convert / fast test | Called by code, in-process on the worktree; no model-written code runs (D-25); no network needed |
 | `open_pr` / `open_issue` | Create a branch + PR, or an issue | Fine-grained bot token: contents + pull requests on this repo only; no workflow scope |
 
 ---
@@ -352,7 +353,7 @@ B1 threat report → agent · B2 agent → repository (bot token) · B3 PR → C
 ## 8. AI/ML design
 
 ### 8.1 Where AI is used
-TTP extraction, gap planning, rule drafting, synthetic fixture drafting (always labeled `synthetic`), and the PR narrative. **Not** used for any pass/fail decision; CI decides those.
+TTP extraction, rule drafting, synthetic fixture drafting (always labeled `synthetic`), and the PR narrative. **Not** used for any pass/fail decision; CI decides those.
 
 ### 8.2 Model and framework (ADR-0004)
 - A fixed four-step pipeline on the plain Anthropic Python SDK with tool use, behind a small `ModelClient` interface so other providers can be added.
@@ -468,6 +469,10 @@ Decisions D-01 to D-11 were approved by the maintainer with the design on 2026-1
 | D-19 | Send `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`) and treat a final `refusal` as a failed run (exit 1, category in the trace) | Threat reports describe attacks, so safety declines are expected sometimes; the fallback keeps runs going and the trace shows which model served. Alternative: no fallback (rejected: silent capability loss on the reports that matter) | — | 2026-12-10 |
 | D-20 | Verbatim-quote check after NFKC, ASCII quotes and dashes, and whitespace collapse, case kept, 15–500 characters | Web layout changes whitespace and typography but not words; the length floor stops trivial quotes from passing. Alternative: fuzzy matching (rejected: lets paraphrased or invented evidence through) | — | 2026-12-10 |
 | D-21 | Log sources come from a fixed vocabulary (`windows/process_creation` style, from the Sigma logsource taxonomy categories the pipelines map) and detectability is computed by code | A planning input should not be the model's opinion; it is a lookup. Alternative: trust the model's boolean (rejected: unverifiable) | — | 2026-12-10 |
+| D-22 | Planning is code only: a behavior is planned when it is detectable with current log sources, one of its techniques is below `tested`, and it is not a duplicate; ranked by confidence and capped (default 3) | The inputs are already checked facts (extraction, coverage, pipelines), so a model adds cost and an injection surface without new information. Alternative: a model planning call as first drawn in §4.4 (rejected: non-deterministic and harder to test for no gain) | ADR-0004 | 2026-12-12 |
+| D-23 | Authoring is one structured-output call per planned behavior with no tools; code writes the files under a path allowlist, overwrites `id`, `status`, `author`, `date` and ATT&CK tags, and feeds validation errors back for up to 5 iterations | Keeps the step that reads report-derived text unable to act (as D-18), and makes FR-012 hold by construction. Alternative: `write_rule`/`run_forge` tools in a tool loop (§5.7 as first drawn; rejected: the model would choose paths and calls while reading untrusted text, for no capability the fixed loop lacks) | ADR-0004 | 2026-12-12 |
+| D-24 | A TP case whose fixtures are all agent-written (under `fixtures/synthetic/agent/` or with `origin: agent`) counts only as `tagged` in coverage (amends D-12) | The agent writing both a rule and its only evidence is circular (R1). Alternative: count it as `tested` and rely on DF050 at promotion (rejected: the coverage layer would overstate what is tested) | — | 2026-12-12 |
+| D-25 | The authoring loop validates in-process in a scratch git worktree, with no container | No step executes model-written code: rules and fixtures are parsed with safe loaders and evaluated by project code in in-memory SQLite. Alternative: a no-network container per run (deferred: revisit when any step runs model-written code or needs network) | — | 2026-12-12 |
 
 ## 15. Spec backlog
 | Spec | Title | Traces to | Milestone |
@@ -482,7 +487,7 @@ Decisions D-01 to D-11 were approved by the maintainer with the design on 2026-1
 | 008 | Coverage generator + diff ([spec](specs/008-coverage/spec.md)) | FR-006, NFR-002, D-12–D-14 | M3 |
 | 009 | Sabotage check + promotion check ([spec](specs/009-sabotage-promotion/spec.md)) | FR-017, FR-018, D-15–D-17 | M3 |
 | 010 | Agent: report ingestion + TTP extraction ([spec](specs/010-agent-extraction/spec.md)) | FR-008, T-01, T-10, D-18–D-21 | M4 |
-| 011 | Agent: planning + authoring loop | FR-009, FR-010, FR-012, NFR-004 | M4 |
+| 011 | Agent: planning + authoring loop ([spec](specs/011-agent-authoring/spec.md)) | FR-009, FR-010, FR-012, NFR-004, D-22–D-25 | M4 |
 | 012 | Agent: PR/issue creation + traces | FR-011, NFR-005 | M4 |
 | 013 | Agent eval harness + benchmark set | FR-016 | M4 |
 | 014 | Lab automation (Atomic Red Team → fixtures) | FR-013 | M5 |
