@@ -313,6 +313,8 @@ def check_acknowledgement(api: Api, repo: str, head_sha: str, trust: Trust) -> t
     if len(parents) != 1:
         return None, "acknowledgement: the head commit must have exactly one parent"
     parent = api.get(f"repos/{repo}/commits/{parents[0]['sha']}")
+    if not isinstance(parent, dict):
+        raise GateError("commits API returned a non-object for the parent commit")
     if ((parent.get("commit") or {}).get("tree") or {}).get("sha") != (commit.get("tree") or {}).get("sha"):
         return None, "acknowledgement: the head commit changes files; it must be empty (git commit --allow-empty)"
     v = commit.get("verification") or {}
@@ -331,20 +333,30 @@ def check_acknowledgement(api: Api, repo: str, head_sha: str, trust: Trust) -> t
     if is_bot(author, trust.bots) or is_bot(committer, trust.bots):
         return None, f"acknowledgement: {a_login} is a bot"
     listed = trust.signers.get(a_login, set())
-    _kind, fpr = signing_key(v.get("signature"))
-    if fpr is not None:
-        if normalize_fingerprint(fpr) not in listed:
-            return None, (f"acknowledgement: signing key {fpr} is not listed for {a_login} in the base "
-                          ".github/forge-signers.txt")
+    kind, fpr = signing_key(v.get("signature"))
+    if fpr is not None and normalize_fingerprint(fpr) not in listed:
+        return None, (f"acknowledgement: signing key {fpr} is not listed for {a_login} in the base "
+                      ".github/forge-signers.txt")
+    if kind == "ssh" and fpr is not None:
+        # The SSHSIG blob carries the public key the signature verifies against.
         return {"login": a_login, "sha": head_sha, "fingerprint": normalize_fingerprint(fpr), "mode": "signature"}, ""
+    # GPG: the issuer fingerprint subpacket is whatever the signer wrote, so a key registered on the
+    # account but not listed could claim a listed fingerprint. GitHub's `verified` only proves that
+    # some registered key signed, so every registered key must be listed (review of PR 21).
     ok, why = _fallback_all_keys_listed(api, a_login, listed)
     if not ok:
         return None, why
-    return {"login": a_login, "sha": head_sha, "fingerprint": "every registered key listed", "mode": "fallback"}, ""
+    if fpr is not None:
+        return {"login": a_login, "sha": head_sha, "fingerprint": normalize_fingerprint(fpr),
+                "mode": "gpg, every registered key listed"}, ""
+    return {"login": a_login, "sha": head_sha, "fingerprint": "unreadable; every registered key listed",
+            "mode": "fallback"}, ""
 
 
 def _fallback_all_keys_listed(api: Api, login: str, listed: set[str]) -> tuple[bool, str]:
-    """Signing key unreadable: pass only if every key registered on the login is listed (fail closed).
+    """Pass only if every signing key registered on the login is listed (fail closed).
+
+    Used for every GPG signature and whenever the signing key can't be read.
 
     VERIFY: endpoint names `users/{login}/gpg_keys` and `users/{login}/ssh_signing_keys` (spec 009 T1).
     """

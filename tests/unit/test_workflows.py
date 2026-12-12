@@ -24,9 +24,9 @@ def test_all_actions_pinned_to_sha():  # AC-8
 
 def test_ci_is_read_only_pull_request():  # AC-1
     ci = load("ci.yml")
-    assert set(ci["on"]) == {"pull_request", "pull_request_review"}
+    assert set(ci["on"]) == {"pull_request"}
     assert ci["permissions"] == {"contents": "read"}
-    assert ci["jobs"]["checks"]["if"] == "github.event_name == 'pull_request'"
+    assert all("if" not in j for j in ci["jobs"].values())  # a skipped job reports success
     assert "secrets." not in (WF / "ci.yml").read_text()
 
 
@@ -122,9 +122,13 @@ def test_ci_runs_sabotage_check_into_summary():  # spec 009 AC-8 (advisory until
 
 
 def test_sabotage_gate_job_runs_base_tooling():  # spec 009 AC-6, D-16
-    ci = load("ci.yml")
-    assert ci["on"]["pull_request_review"]["types"] == ["submitted", "dismissed"]
-    job = ci["jobs"]["sabotage-gate"]
+    wf = load("sabotage-gate.yml")
+    assert set(wf["on"]) == {"pull_request", "pull_request_review"}
+    assert wf["on"]["pull_request_review"]["types"] == ["submitted", "dismissed"]
+    assert wf["permissions"] == {"contents": "read"} and list(wf["jobs"]) == ["sabotage-gate"]
+    assert "sabotage-gate" not in load("ci.yml")["jobs"]
+    job = wf["jobs"]["sabotage-gate"]
+    assert "if" not in job
     assert job["permissions"] == {"contents": "read", "pull-requests": "read"}
     steps = job["steps"]
     co = [s for s in steps if str(s.get("uses", "")).startswith("actions/checkout@")]

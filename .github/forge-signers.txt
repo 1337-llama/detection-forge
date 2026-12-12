@@ -1,4 +1,7 @@
 # Keys that may sign a sabotage-check acknowledgement commit (spec 009 AC-7(b), ADR-0007).
-# One "<login> <fingerprint>" per line. GPG: the 40-hex fingerprint (spaces allowed).
+# One "<login> <fingerprint>" per line. GPG: the 40-hex fingerprint (spaces allowed); if you
+# sign with a subkey, list the subkey's fingerprint (`gpg --fingerprint --fingerprint`), since
+# that is what the signature names. For GPG, every signing key registered on your GitHub
+# account must be listed, or the gate fails closed.
 # SSH: the SHA256:... fingerprint that `ssh-keygen -lf key.pub` prints.
 # Read from the base commit; changes are flagged SB030. Only the maintainer edits this file.

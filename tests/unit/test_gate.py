@@ -39,14 +39,21 @@ def ack(**kw):
     return c
 
 
+def keys(gpg=(), ssh=(), login="example-maintainer"):
+    return {f"users/{login}/gpg_keys": list(gpg), f"users/{login}/ssh_signing_keys": list(ssh)}
+
+
+LISTED_ONLY = keys(gpg=[{"key_id": GPG_FPR[-16:], "subkeys": []}])
+
+
 class FakeApi:
-    def __init__(self, head=None, reviews=(), parent_tree=TREE, extra=None):
+    def __init__(self, head=None, reviews=(), parent_tree=TREE, extra=None, registered=LISTED_ONLY):
         self.pages = [list(reviews)[i:i + 100] for i in range(0, max(len(reviews), 1), 100)] or [[]]
         if len(reviews) and len(reviews) % 100 == 0:
             self.pages.append([])
         self.routes = {f"repos/{REPO}/commits/{HEAD}": head or ack(),
                        f"repos/{REPO}/commits/{PARENT}": {"sha": PARENT, "commit": {"tree": {"sha": parent_tree}}},
-                       **(extra or {})}
+                       **(registered or {}), **(extra or {})}
         self.calls = []
 
     def get(self, path):
@@ -98,7 +105,8 @@ def test_approval_only_on_second_page():
 def test_valid_signed_acknowledgement():
     r = run(FakeApi(ack()))
     assert r.passed and r.path == "acknowledgement"
-    assert r.detail == {"login": "example-maintainer", "sha": HEAD, "fingerprint": GPG_FPR, "mode": "signature"}
+    assert r.detail == {"login": "example-maintainer", "sha": HEAD, "fingerprint": GPG_FPR,
+                        "mode": "gpg, every registered key listed"}
     assert GPG_FPR in r.message() and HEAD in r.message()
 
 
@@ -217,10 +225,6 @@ def unreadable():
     return c
 
 
-def keys(gpg=(), ssh=()):
-    return {"users/example-maintainer/gpg_keys": list(gpg), "users/example-maintainer/ssh_signing_keys": list(ssh)}
-
-
 def test_fallback_passes_when_every_registered_key_is_listed():
     r = run(FakeApi(unreadable(), extra=keys(gpg=[{"key_id": GPG_FPR[-16:], "subkeys": []}])))
     assert r.passed and r.detail["mode"] == "fallback"
@@ -242,7 +246,7 @@ def test_fallback_fails_when_an_ssh_key_is_unlisted():
 
 
 def test_fallback_fails_closed_when_keys_cannot_be_listed():
-    r = run(FakeApi(unreadable()))
+    r = run(FakeApi(unreadable(), registered=None))
     assert not r.passed and "unavailable" in r.reasons[1]
 
 
@@ -292,3 +296,28 @@ def test_cli_exit_codes(tmp_path, monkeypatch):
     (base / ".github/CODEOWNERS").unlink()
     rep.write_text(json.dumps({"flagged": True}))
     assert CliRunner().invoke(main, args).exit_code == 2
+
+
+def test_gpg_claimed_fingerprint_needs_every_registered_key_listed():
+    """The issuer fingerprint is signer-chosen: an unlisted registered key could claim a listed one."""
+    extra = keys(gpg=[{"key_id": GPG_FPR[-16:], "subkeys": []}, {"key_id": "FEDCBA9876543210", "subkeys": []}])
+    r = run(FakeApi(ack(), extra=extra))
+    assert not r.passed and "FEDCBA9876543210" in r.reasons[1]
+
+
+def test_gpg_fails_closed_when_registered_keys_unavailable():
+    r = run(FakeApi(ack(), registered=None))
+    assert not r.passed and "unavailable" in r.reasons[1]
+
+
+def test_ssh_signed_acknowledgement_with_listed_key():
+    c = other_users_key()
+    r = run(FakeApi(c, registered=None), trust(signers=f"example-maintainer {SSH_FPR}\n"))
+    assert r.passed and r.detail["mode"] == "signature" and r.detail["fingerprint"] == SSH_FPR
+
+
+def test_parent_not_an_object_is_gate_error():
+    api = FakeApi(ack())
+    api.routes[f"repos/{REPO}/commits/{PARENT}"] = ["not", "an", "object"]
+    with pytest.raises(gate.GateError):
+        run(api)
