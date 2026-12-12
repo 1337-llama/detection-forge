@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft |
+| Status | Ready |
 | Traces to | FR-009, FR-010, FR-012, NFR-003, NFR-004, NFR-005 (trace records for these steps), T-01, T-10, R1, ADR-0004, DESIGN.md §4.4, §5.6, §5.7, §8, D-12, D-22, D-23, D-24, D-25 |
 | Milestone | M4 |
 | Depends on | Specs 004–006 (cases, fast tier, benign baseline), 008 (coverage), 009 (sabotage check), 010 (extraction, `ModelClient`, budget, cassettes) |
