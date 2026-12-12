@@ -22,6 +22,7 @@ from test_agent_author import (  # noqa: F401 (repo is a fixture)
 
 from forge.agent import author as au
 from forge.agent import publish as pub
+from forge.agent.app_token import PERMISSIONS as PERMS
 from forge.agent.github import GitHubError, Refused, identity, token_kind
 from forge.agent.workspace import Workspace
 from forge.cli import main
@@ -393,3 +394,104 @@ def test_pr_number_recorded_even_if_labeling_fails(repo):
         go(repo, doc, NoLabels(ws.base_sha))
     last = json.loads((repo / f"agent/traces/{RUN}.jsonl").read_text().splitlines()[-1])
     assert last["step"] == "pr" and last["outputs"]["number"] == 7
+
+
+# --- AC-13: App token minting -----------------------------------------------------------
+
+def _rsa_pem():
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                            serialization.NoEncryption())
+    return key, pem
+
+
+def _key_file(tmp_path, pem, mode=0o600):
+    d = tmp_path / "keys"
+    d.mkdir(mode=0o700, exist_ok=True)
+    os.chmod(d, 0o700)
+    f = d / "app.pem"
+    f.write_bytes(pem)
+    os.chmod(f, mode)
+    return f
+
+
+def test_jwt_verifies_with_public_half():
+    import base64 as b64
+
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import padding
+
+    from forge.agent.app_token import make_jwt
+
+    key, pem = _rsa_pem()
+    jwt = make_jwt("Iv1.example", pem, now=1_000_000)
+    h, c, s = jwt.split(".")
+    key.public_key().verify(b64.urlsafe_b64decode(s + "=="), f"{h}.{c}".encode(), padding.PKCS1v15(), hashes.SHA256())
+    claims = json.loads(b64.urlsafe_b64decode(c + "=="))
+    assert claims == {"iat": 999_940, "exp": 1_000_540, "iss": "Iv1.example"}
+
+
+class FakeApp:
+    def __init__(self, repo, token, base, perms=None, repos=None):
+        self.token, self.log = token, []
+        self.perms = perms if perms is not None else dict(PERMS)
+        self.repos = repos if repos is not None else [NAME]
+
+    def request(self, method, path, body=None):
+        self.log.append((method, path, body))
+        if path == f"repos/{NAME}/installation":
+            return {"id": 42}
+        if path == f"repos/{NAME}":
+            return {"id": 99}
+        if path == "app/installations/42/access_tokens":
+            assert body == {"repository_ids": [99], "permissions": PERMS}
+            return {"token": APP_TOKEN, "permissions": self.perms,
+                    "repositories": [{"full_name": r} for r in self.repos]}
+        raise AssertionError(path)
+
+
+
+def _mint(monkeypatch, tmp_path, root, **fake):
+    from forge.agent import app_token
+
+    _, pem = _rsa_pem()
+    f = _key_file(tmp_path, pem, fake.pop("mode", 0o600))
+    monkeypatch.setenv("FORGE_APP_ID", "Iv1.example")
+    monkeypatch.setenv("FORGE_APP_KEY_FILE", str(fake.pop("path", f)))
+    made = []
+
+    def factory(repo, token, base):
+        made.append(FakeApp(repo, token, base, **fake))
+        return made[-1]
+
+    return app_token.mint(NAME, root, api_factory=factory), made
+
+
+def test_mint_narrows_and_checks(monkeypatch, tmp_path):
+    token, made = _mint(monkeypatch, tmp_path, tmp_path / "repo-elsewhere")
+    assert token == APP_TOKEN and made[0].token.count(".") == 2  # authenticated with the JWT
+
+
+@pytest.mark.parametrize("fake", [{"perms": dict(PERMS, workflows="write")}, {"repos": [NAME, "example/other"]}])
+def test_mint_refuses_wider_token(monkeypatch, tmp_path, fake):
+    with pytest.raises(Refused, match="differ"):
+        _mint(monkeypatch, tmp_path, tmp_path / "repo-elsewhere", **fake)
+
+
+def test_mint_refuses_bad_key_files(monkeypatch, tmp_path):
+    with pytest.raises(Refused, match="group or others"):
+        _mint(monkeypatch, tmp_path, tmp_path / "repo-elsewhere", mode=0o644)
+    with pytest.raises(Refused, match="outside the repository"):
+        _mint(monkeypatch, tmp_path, tmp_path)  # key under the repo root
+    link = tmp_path / "link.pem"
+    link.symlink_to(tmp_path / "keys/app.pem")
+    with pytest.raises(Refused, match="symlink"):
+        _mint(monkeypatch, tmp_path, tmp_path / "repo-elsewhere", path=link)
+    os.chmod(tmp_path / "keys", 0o777)
+    from forge.agent.app_token import check_key_file
+    with pytest.raises(Refused, match="directory"):
+        check_key_file(tmp_path / "keys/app.pem", tmp_path / "repo-elsewhere")
+    os.chmod(tmp_path / "keys", 0o700)
