@@ -4,7 +4,7 @@
 | Field | Value |
 |---|---|
 | Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
-| Version | 1.15 |
+| Version | 1.16 |
 | Last updated | 2026-12-12 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
@@ -14,6 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.16 | 2026-12-12 | §14: the maintainer chose the GitHub App identity for the agent; `forge agent` mints the App's installation token itself with `cryptography` (D-29, spec 012 AC-13) |
 | 1.15 | 2026-12-12 | §14: D-26 amended after spec 012 T1; fine-grained tokens can't reach a personal repository the bot only collaborates on, so a GitHub App installation token limited to this repository is accepted too |
 | 1.14 | 2026-12-12 | §14, §15: spec 012 written; the agent acts through a dedicated bot account's fine-grained token checked against `forge-bots.txt` (D-26); commits go through the Git Data API with no git credentials (D-27); each agent PR commits its trace and lint enforces it with DF060 (D-28) |
 | 1.13 | 2026-12-12 | §4.4, §5.4, §8.1, §14, §15: spec 011 written; planning is code only (D-22); authoring is a tool-less structured call per behavior with code-side writes (D-23); agent-synthetic-only TP evidence stays at `tagged` (D-24, amends D-12); validation runs in-process without a container (D-25) |
@@ -478,6 +479,7 @@ Decisions D-01 to D-11 were approved by the maintainer with the design on 2026-1
 | D-26 | The agent writes to GitHub with a token from `FORGE_BOT_TOKEN` that has Contents, Pull requests and Issues only (no Workflows or Administration): a GitHub App installation token that must reach this repository only, or a bot account's fine-grained token checked with `GET /user` against `.github/forge-bots.txt` (organization-owned repositories only; amended after spec 012 T1). Classic tokens are refused | Keeps agent writes attributable and least-privilege, and the gate already ignores bot accounts as reviewers and signers. Alternatives: the maintainer's token (rejected: agent PRs would look human-authored and could count toward the gate); fine-grained token only (rejected after T1: GitHub doesn't support them on a personal repository the holder only collaborates on); a classic token (rejected: its `repo` scope reaches every repository of the account) | ADR-0004 | 2026-12-12 |
 | D-27 | Commits are created with the REST Git Data API (blobs, tree, commit, new ref), never with `git push` or a force update | No git credentials on disk, and the API can only add a new branch, which code checks holds only added files on the allowlist. Alternative: `git push` with the token (rejected: credential on disk and a wider write surface) | — | 2026-12-12 |
 | D-28 | Each agent PR commits its run trace to `agent/runs/<run_id>.jsonl`, and lint code DF060 fails an `agent_` rule without a trace record | NFR-005 provenance travels with the rule and CI checks it, whoever opens the PR. Alternative: trace as a CI artifact or PR comment only (rejected: expires or can be edited, and CI can't check it) | — | 2026-12-12 |
+| D-29 | With the GitHub App identity (chosen by the maintainer on 2026-12-12), `forge agent` mints the installation token in memory from the App ID and private key file, narrowed to this repository and the four permissions, signing the JWT with the `cryptography` package | The token never touches disk or the shell, and each run gets a fresh one-hour token with no more reach than it needs. Alternatives: the maintainer mints tokens with outside tooling and exports them (rejected: the token lands in shell history and environment for its whole life); hand-written RSA signing in the standard library (rejected: hand-rolled crypto); PyJWT (rejected: it needs `cryptography` for RS256 anyway, so it adds a dependency for no gain) | ADR-0004 | 2026-12-12 |
 
 ## 15. Spec backlog
 | Spec | Title | Traces to | Milestone |
@@ -493,7 +495,7 @@ Decisions D-01 to D-11 were approved by the maintainer with the design on 2026-1
 | 009 | Sabotage check + promotion check ([spec](specs/009-sabotage-promotion/spec.md)) | FR-017, FR-018, D-15–D-17 | M3 |
 | 010 | Agent: report ingestion + TTP extraction ([spec](specs/010-agent-extraction/spec.md)) | FR-008, T-01, T-10, D-18–D-21 | M4 |
 | 011 | Agent: planning + authoring loop ([spec](specs/011-agent-authoring/spec.md)) | FR-009, FR-010, FR-012, NFR-004, D-22–D-25 | M4 |
-| 012 | Agent: PR/issue creation + traces ([spec](specs/012-agent-pr/spec.md)) | FR-011, NFR-005, D-26–D-28 | M4 |
+| 012 | Agent: PR/issue creation + traces ([spec](specs/012-agent-pr/spec.md)) | FR-011, NFR-005, D-26–D-29 | M4 |
 | 013 | Agent eval harness + benchmark set | FR-016 | M4 |
 | 014 | Lab automation (Atomic Red Team → fixtures) | FR-013 | M5 |
 | 015 | Backtesting + Linux persistence scope | FR-014 | M5 |
