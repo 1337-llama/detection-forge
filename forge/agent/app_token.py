@@ -74,10 +74,10 @@ def mint(repo: str, root: Path, base: str = API, api_factory=GitHub) -> str:
     jwt = make_jwt(app_id, path.read_bytes())
     api = api_factory(repo, jwt, base)
     try:
+        # A JWT works only on App endpoints, so the repository is named, not looked up by id.
         inst = api.request("GET", f"repos/{repo}/installation")
-        meta = api.request("GET", f"repos/{repo}")
         res = api.request("POST", f"app/installations/{int(inst['id'])}/access_tokens",
-                          {"repository_ids": [int(meta["id"])], "permissions": PERMISSIONS})
+                          {"repositories": [repo.split("/", 1)[1]], "permissions": PERMISSIONS})
     except GitHubError as e:
         raise GitHubError(redact(str(e), jwt), e.status) from None
     except (KeyError, TypeError, ValueError) as e:

@@ -442,12 +442,13 @@ class FakeApp:
 
     def request(self, method, path, body=None):
         self.log.append((method, path, body))
+        # A JWT is accepted only on App endpoints (GitHub returns 401 elsewhere).
+        if not (path.startswith("app/") or path.endswith("/installation")):
+            raise GitHubError(f"{method} {path}: HTTP 401", 401)
         if path == f"repos/{NAME}/installation":
             return {"id": 42}
-        if path == f"repos/{NAME}":
-            return {"id": 99}
         if path == "app/installations/42/access_tokens":
-            assert body == {"repository_ids": [99], "permissions": PERMS}
+            assert body == {"repositories": ["detection-forge"], "permissions": PERMS}
             return {"token": APP_TOKEN, "permissions": self.perms,
                     "repositories": [{"full_name": r} for r in self.repos]}
         raise AssertionError(path)
