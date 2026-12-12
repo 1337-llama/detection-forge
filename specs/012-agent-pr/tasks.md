@@ -6,4 +6,5 @@
 - [x] T4: Commit, PR and issue; templates and safe rendering (AC-5–AC-8)
 - [x] T5: Committed trace and `DF060` (AC-9, AC-10)
 - [x] T6: `forge agent pr`, `forge agent run`, `--dry-run`; tests (AC-11, AC-12)
+- [ ] T8: Mint App installation tokens in code (AC-13, D-29)
 - [ ] T7 (maintainer): set up the agent's GitHub identity (README, Agent pull requests) and do the first real run; confirm a token without Workflows permission can't write `.github/workflows/`

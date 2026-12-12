@@ -28,7 +28,7 @@ This repository holds Detection Forge, a portfolio-grade security engineering pr
 
 
 ## Current stage
-**Stage 3: Build.** `DESIGN.md` is Approved (v1.15) and the ADRs in `docs/adr/` are Accepted. Implementation code is allowed only for specs in `specs/` whose status is `Ready` (or `In progress`, once a spec that was `Ready` has started building) (specs 001–008 are built; specs 009–012 are in progress: 009 needs the maintainer's T8 evidence run, 010 and 011 need cassettes recorded by the maintainer, and 012 needs the agent's GitHub identity set up by the maintainer), following `docs/WORKFLOW.md` Stage 3.
+**Stage 3: Build.** `DESIGN.md` is Approved (v1.16) and the ADRs in `docs/adr/` are Accepted. Implementation code is allowed only for specs in `specs/` whose status is `Ready` (or `In progress`, once a spec that was `Ready` has started building) (specs 001–008 are built; specs 009–012 are in progress: 009 needs the maintainer's T8 evidence run, 010 and 011 need cassettes recorded by the maintainer, and 012 needs the agent's GitHub identity set up by the maintainer), following `docs/WORKFLOW.md` Stage 3.
 
 ## Project context
 Detection-as-code: Sigma rules in Git, TP/TN tests against real telemetry in CI, honest ATT&CK coverage layers, and an AI agent that turns threat reports into tested detection PRs.
@@ -38,6 +38,7 @@ Detection-as-code: Sigma rules in Git, TP/TN tests against real telemetry in CI,
 - **Guard against circularity.** Treat any design where the agent writes both a rule and the only evidence that the rule works as a defect. Keep the fixture-provenance and promotion rules in DESIGN.md §5.6.
 - **Watch for detection sabotage.** Any change that adds or widens a `filter` / `not` condition deserves explicit scrutiny in design and review tooling.
 - **Never unblock the sabotage gate.** Never create, sign, or push a commit whose message starts with `sabotage-check: acknowledged`, through git or the GitHub API, and never approve a PR the gate flagged, even with access to the maintainer's account. Never add or change keys in `.github/forge-signers.txt`. Only the maintainer does these (DESIGN.md D-15, ADR-0007).
+- **Never touch the agent's App key.** Never read, copy, print or use the file named by `FORGE_APP_KEY_FILE`, or any token minted from it, outside `forge agent` itself. Only the maintainer handles it (spec 012 AC-13, D-29).
 - **Emulation is lab-only.** Use Atomic Red Team or similar public tests in isolated labs only. Don't write custom attack tooling.
 - **Use accurate identifiers.** Validate ATT&CK technique IDs against ATT&CK data. Don't invent Sigma modifiers or pySigma backend names; mark unsure ones `VERIFY:`.
 - **Use only clean telemetry.** Never commit logs from real environments. Fixtures come from public datasets (with licenses checked) or lab captures.
