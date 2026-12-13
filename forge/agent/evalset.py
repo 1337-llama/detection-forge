@@ -42,9 +42,12 @@ def _active(obj: dict) -> bool:
 
 
 def candidates(bundle: dict) -> dict[str, set[str]]:
-    """url -> every technique an active group or campaign `uses` relationship cites it for."""
+    """url -> every technique an active group or campaign `uses` relationship cites it for.
+    URLs are grouped by their normalized form, but the key is the first original URL seen
+    (in sorted order), so fetching uses a URL ATT&CK actually cites."""
     objs = {o["id"]: o for o in bundle.get("objects", [])}
-    out: dict[str, set[str]] = defaultdict(set)
+    grouped: dict[str, set[str]] = defaultdict(set)
+    originals: dict[str, set[str]] = defaultdict(set)
     for o in bundle.get("objects", []):
         if o.get("type") != "relationship" or o.get("relationship_type") != "uses" or not _active(o):
             continue
@@ -56,8 +59,10 @@ def candidates(bundle: dict) -> dict[str, set[str]]:
             continue
         for r in o.get("external_references") or []:
             if r.get("url"):
-                out[normalize_url(r["url"])].add(_tid(t))
-    return out
+                key = normalize_url(r["url"])
+                grouped[key].add(_tid(t))
+                originals[key].add(r["url"].strip())
+    return {min(originals[k]): v for k, v in grouped.items()}
 
 
 def normalize_url(url: str) -> str:
@@ -76,7 +81,7 @@ def eligible(url: str) -> bool:
 
 
 def _entry_id(url: str) -> str:
-    return "r-" + hashlib.sha256(url.encode()).hexdigest()[:10]
+    return "r-" + hashlib.sha256(normalize_url(url).encode()).hexdigest()[:10]
 
 
 def build(bundle: dict, version: str, scope: tuple[str, ...] = SCOPE, size: int = SET_SIZE) -> dict:
@@ -87,16 +92,16 @@ def build(bundle: dict, version: str, scope: tuple[str, ...] = SCOPE, size: int 
     for url, labels in candidates(bundle).items():
         in_scope = labels & sc
         if eligible(url) and len(in_scope) >= MIN_SCOPE_LABELS:
-            rows.append((-len(in_scope), len(labels), url, labels, in_scope))
-    rows.sort(key=lambda r: (r[0], r[1], r[2]))
+            rows.append((-len(in_scope), len(labels), normalize_url(url), url, labels, in_scope))
+    rows.sort(key=lambda r: (r[0], r[1], r[2], r[3]))
     entries = [{"id": _entry_id(url), "rank": i, "url": url, "labels": sorted(labels), "scope_labels": sorted(ins),
                 "label_source": f"attack-{version} relationship references", "extra_labels": [],
                 "sha256": None, "pinned_at": None, "status": "unpinned"}
-               for i, (_, _, url, labels, ins) in enumerate(rows, 1)]
+               for i, (_, _, _, url, labels, ins) in enumerate(rows, 1)]
     return {"version": 1, "attack_version": version, "scope": list(scope),
             "selection": {"size": size, "min_scope_labels": MIN_SCOPE_LABELS, "excluded_hosts": list(EXCLUDED_HOSTS),
                           "rules": "group and campaign `uses` references only; https; not .pdf; not an excluded host; ordered by in-scope label count desc, "
-                                   "total label count asc, url"},
+                                   "total label count asc, normalized url"},
             "entries": entries}
 
 

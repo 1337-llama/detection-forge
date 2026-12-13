@@ -68,8 +68,8 @@ class guard:
     def __exit__(self, *exc):
         hits = list(_GUARD["hits"])
         _GUARD.update(active=False, forbidden=(), hits=[])
-        if hits and exc[0] is None:
-            raise IsolationError(f"an agent step opened held-out data: {hits[0]}")
+        if hits:  # an isolation breach outranks whatever else went wrong in the step
+            raise IsolationError(f"an agent step opened held-out data: {hits[0]}") from exc[1]
         return False
 
 
@@ -309,16 +309,15 @@ def score_rule(wt: Path, r, heldout: dict) -> RuleScore:
     ls = {k: v for k, v in (rule.get("logsource") or {}).items() if k in ("product", "category", "service")}
     rs = RuleScore(rule_rel, r.technique, r.log_source, r.iterations)
     q = _rule_query(wt, rule_rel)
-    if q is None:
-        return rs
+    # A rule that does not convert still counts in both denominators, with 0 hits.
     for _name, events in heldout.get(r.technique, []):
         rs.any_fixtures += 1
-        hits = run_query(q, events)
+        hits = run_query(q, events) if q is not None else 0
         rs.hit_any = rs.hit_any or hits > 0
         if applicable(events, ls):
             rs.applicable += 1
             rs.hit_applicable = rs.hit_applicable or hits > 0
-    for b in sorted((wt / BENIGN_DIR).glob("*.jsonl")):
+    for b in sorted((wt / BENIGN_DIR).glob("*.jsonl")) if q is not None else []:
         rs.benign_hits += run_query(q, load_jsonl(b))
     return rs
 
@@ -347,7 +346,9 @@ def build_report(set_dir: Path, data: dict, entries: list[EntryScore], ctx: Cont
                         ("Correlated trials: labels within a report are not independent; micro intervals are "
                          "optimistic, so the macro average is shown too."),
                         "Selection bias: ATT&CK-cited reports skew toward well-known groups.",
-                        "Held-out hit rate is a proxy for generalization, not for false positives in production."],
+                        "Held-out hit rate is a proxy for generalization, not for false positives in production.",
+                        ("Held-out files whose events do not match a rule's logsource (for example 4688 data against a "
+                         "process_creation category rule) count only toward the unconditional hit rate.")],
     }
 
 

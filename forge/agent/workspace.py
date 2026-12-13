@@ -96,6 +96,10 @@ class Workspace:
         branch = f"agent/{run_id[:12]}"
         _git(root, "worktree", "add", "-q", "--no-checkout", "-b", branch, str(path), base)
         # spec 013 AC-6, D-32: the eval's held-out pointers and labels are never in the agent's tree.
+        # Side effect: sparse-checkout in a linked worktree turns on `extensions.worktreeConfig` in the
+        # repository's shared config, and it stays on after the worktree is removed. It is harmless for
+        # git versions that support it. VERIFY: the minimum git version for per-worktree sparse checkout
+        # (tested here on git 2.43).
         _git(path, "sparse-checkout", "set", "--no-cone", "/*", "!/agent/eval/")
         _git(path, "checkout", "-q", branch)
         if (path / "agent" / "eval").exists():

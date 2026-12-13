@@ -56,7 +56,8 @@ def test_build_set_selection_is_deterministic():
     bundle = {"objects": objs + [_rel(i, *r) for i, r in enumerate(rels)]}
     data = evalset.build(bundle, "20.1", size=1)
     urls = [e["url"] for e in data["entries"]]
-    assert urls == ["https://example.com/a", "https://example.com/b"]  # same in-scope count; fewer labels first
+    # grouped by normalized URL, but the URL kept for fetching is one ATT&CK cites
+    assert urls == ["https://Example.com/a/", "https://example.com/b"]  # same in-scope count; fewer labels first
     assert data["entries"][1]["labels"] == ["T1003.001", "T1059", "T1555.004"]
     assert data["entries"][1]["scope_labels"] == ["T1003.001", "T1555.004"]
     assert [e["rank"] for e in data["entries"]] == [1, 2]
@@ -129,7 +130,10 @@ def test_fetch_verifies_hash_and_imports(monkeypatch, tmp_path):
     assert errors == ["b: hash mismatch"]
     with pytest.raises(heldout.HeldoutError, match="not in the cache"):
         heldout.events_by_technique(root)
+    with pytest.raises(heldout.HeldoutError, match="b is not in the cache"):
+        heldout.check_ready(root)
     (root / "agent/eval/heldout/b.yml").unlink()
+    assert heldout.check_ready(root) == 1
     ev_ = heldout.events_by_technique(root)
     assert ev_["T1555.004"][0][1][0]["Image"].endswith("vaultcmd.exe")
 
@@ -259,6 +263,43 @@ def test_audit_hook_catches_a_forbidden_open(tmp_path):
             secret.read_text()
     with ev.guard(tmp_path / "heldout"):
         (tmp_path / "ok.txt").write_text("fine")
+
+
+def test_audit_hook_hit_wins_over_an_exception_in_flight(tmp_path):
+    secret = tmp_path / "heldout" / "x.jsonl"
+    secret.parent.mkdir()
+    secret.write_text("{}\n")
+    with pytest.raises(ev.IsolationError) as ei:
+        with ev.guard(tmp_path / "heldout"):
+            secret.read_text()
+            raise ValueError("step failed afterwards")
+    assert isinstance(ei.value.__cause__, ValueError)
+
+
+def test_unconvertible_rule_still_counts_in_denominators(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    (tmp_path / "rules").mkdir()
+    (tmp_path / "rules/r.yml").write_text(yaml.safe_dump({"logsource": {"product": "windows", "category": "process_creation"}}))
+    monkeypatch.setattr(ev, "_rule_query", lambda wt, rel: None)
+    r = SimpleNamespace(files=["rules/r.yml"], technique="T1003.001", log_source="process_creation", iterations=1)
+    events = [{"EventID": 1, "Channel": "Microsoft-Windows-Sysmon/Operational", "Image": "C:\\x.exe"}]
+    rs = ev.score_rule(tmp_path, r, {"T1003.001": [("a", events), ("b", events)]})
+    assert rs.any_fixtures == 2 and not rs.hit_any
+    assert rs.applicable == 2 and not rs.hit_applicable
+
+
+def test_candidates_keep_an_original_url():
+    def rel(i, url):
+        return {"type": "relationship", "id": f"relationship--{i}", "relationship_type": "uses",
+                "source_ref": "intrusion-set--1", "target_ref": "attack-pattern--1",
+                "external_references": [{"url": url}]}
+    bundle = {"objects": [{"type": "intrusion-set", "id": "intrusion-set--1"},
+                          {"type": "attack-pattern", "id": "attack-pattern--1",
+                           "external_references": [{"source_name": "mitre-attack", "external_id": "T1003.001"}]},
+                          rel(1, "https://Example.com/report/"), rel(2, "https://example.com/report#x")]}
+    out = evalset.candidates(bundle)
+    assert list(out) == ["https://Example.com/report/"] and out["https://Example.com/report/"] == {"T1003.001"}
 
 
 def test_report_schema_and_markdown(repo, tmp_path):

@@ -100,6 +100,18 @@ def fetch(root: Path, download=_download) -> list[str]:
     return errors
 
 
+def check_ready(root: Path) -> int:
+    """Fail fast before any agent step: every pointer has a cached file with a matching stamp.
+    Reads only the stamp files, so no held-out event is loaded. Returns the pointer count."""
+    dest = cache_dir(root)
+    pointers = load_pointers(root)
+    for p in pointers:
+        stamp = dest / f"{p.name}.sha256"
+        if not (dest / f"{p.name}.jsonl").is_file() or not stamp.is_file() or stamp.read_text().strip() != p.sha256:
+            raise HeldoutError(f"held-out fixture {p.name} is not in the cache; run `forge agent eval fetch-heldout`")
+    return len(pointers)
+
+
 def events_by_technique(root: Path) -> dict[str, list[tuple[str, list[dict]]]]:
     """technique -> [(pointer name, events)] from the cache; missing cache is an error."""
     from ..fixtures import load_jsonl

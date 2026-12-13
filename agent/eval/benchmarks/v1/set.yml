@@ -24,7 +24,7 @@ selection:
   - readthedocs.io
   - web.archive.org
   rules: group and campaign `uses` references only; https; not .pdf; not an excluded host; ordered by in-scope label count
-    desc, total label count asc, url
+    desc, total label count asc, normalized url
 entries:
 - id: r-63da26488d
   rank: 1
@@ -210,7 +210,7 @@ entries:
   status: unpinned
 - id: r-ca1a2a3fa5
   rank: 7
-  url: https://www.group-ib.com/resources/research-hub/red-curl-2
+  url: https://www.group-ib.com/resources/research-hub/red-curl-2/
   labels:
   - T1003.001
   - T1005
@@ -257,7 +257,7 @@ entries:
   status: unpinned
 - id: r-580bfa5e32
   rank: 8
-  url: https://www.group-ib.com/resources/research-hub/red-curl
+  url: https://www.group-ib.com/resources/research-hub/red-curl/
   labels:
   - T1003.001
   - T1005
@@ -305,7 +305,7 @@ entries:
   status: unpinned
 - id: r-532efd2d6e
   rank: 9
-  url: https://asert.arbornetworks.com/stolen-pencil-campaign-targets-academia
+  url: https://asert.arbornetworks.com/stolen-pencil-campaign-targets-academia/
   labels:
   - T1003.001
   - T1021.001
@@ -385,7 +385,7 @@ entries:
   status: unpinned
 - id: r-8072ff6082
   rank: 12
-  url: https://unit42.paloaltonetworks.com/stately-taurus-attacks-se-asian-government
+  url: https://unit42.paloaltonetworks.com/stately-taurus-attacks-se-asian-government/
   labels:
   - T1003
   - T1003.001
@@ -514,7 +514,7 @@ entries:
   status: unpinned
 - id: r-4192bf3d0f
   rank: 16
-  url: https://research.nccgroup.com/2018/03/10/apt15-is-alive-and-strong-an-analysis-of-royalcli-and-royaldns
+  url: https://research.nccgroup.com/2018/03/10/apt15-is-alive-and-strong-an-analysis-of-royalcli-and-royaldns/
   labels:
   - T1003.001
   - T1003.002
@@ -549,7 +549,7 @@ entries:
   status: unpinned
 - id: r-a0019580ae
   rank: 17
-  url: https://www.group-ib.com/blog/apt41-world-tour-2021
+  url: https://www.group-ib.com/blog/apt41-world-tour-2021/
   labels:
   - T1003.002
   - T1003.003
@@ -631,7 +631,7 @@ entries:
   status: unpinned
 - id: r-9cb0fc3c01
   rank: 19
-  url: https://www.microsoft.com/security/blog/2022/03/22/dev-0537-criminal-actor-targeting-organizations-for-data-exfiltration-and-destruction
+  url: https://www.microsoft.com/security/blog/2022/03/22/dev-0537-criminal-actor-targeting-organizations-for-data-exfiltration-and-destruction/
   labels:
   - T1003.003
   - T1003.006
@@ -815,7 +815,7 @@ entries:
   status: unpinned
 - id: r-dc3edb0726
   rank: 23
-  url: https://researchcenter.paloaltonetworks.com/2017/11/unit42-muddying-the-water-targeted-attacks-in-the-middle-east
+  url: https://researchcenter.paloaltonetworks.com/2017/11/unit42-muddying-the-water-targeted-attacks-in-the-middle-east/
   labels:
   - T1003.001
   - T1003.004
@@ -882,7 +882,7 @@ entries:
   status: unpinned
 - id: r-4ceaf83a19
   rank: 26
-  url: https://www.microsoft.com/en-us/security/blog/2022/10/14/new-prestige-ransomware-impacts-organizations-in-ukraine-and-poland
+  url: https://www.microsoft.com/en-us/security/blog/2022/10/14/new-prestige-ransomware-impacts-organizations-in-ukraine-and-poland/
   labels:
   - T1003.001
   - T1003.003
@@ -907,7 +907,7 @@ entries:
   status: unpinned
 - id: r-03c23d4600
   rank: 27
-  url: https://www.volexity.com/blog/2021/03/02/active-exploitation-of-microsoft-exchange-zero-day-vulnerabilities
+  url: https://www.volexity.com/blog/2021/03/02/active-exploitation-of-microsoft-exchange-zero-day-vulnerabilities/
   labels:
   - T1003.001
   - T1003.003
@@ -932,7 +932,7 @@ entries:
   status: unpinned
 - id: r-6efa58b883
   rank: 28
-  url: https://unit42.paloaltonetworks.com/agonizing-serpens-targets-israeli-tech-higher-ed-sectors
+  url: https://unit42.paloaltonetworks.com/agonizing-serpens-targets-israeli-tech-higher-ed-sectors/
   labels:
   - T1003.001
   - T1003.002
@@ -986,7 +986,7 @@ entries:
   status: unpinned
 - id: r-aad8bd1951
   rank: 30
-  url: https://www.microsoft.com/en-us/security/blog/2023/05/24/volt-typhoon-targets-us-critical-infrastructure-with-living-off-the-land-techniques
+  url: https://www.microsoft.com/en-us/security/blog/2023/05/24/volt-typhoon-targets-us-critical-infrastructure-with-living-off-the-land-techniques/
   labels:
   - T1003.001
   - T1003.003
@@ -1013,7 +1013,7 @@ entries:
   status: unpinned
 - id: r-45eb51efa6
   rank: 31
-  url: https://citizenlab.org/2016/05/stealth-falcon
+  url: https://citizenlab.org/2016/05/stealth-falcon/
   labels:
   - T1005
   - T1012
@@ -1097,7 +1097,7 @@ entries:
   status: unpinned
 - id: r-2d5ceb4da1
   rank: 34
-  url: https://www.microsoft.com/security/blog/2021/01/20/deep-dive-into-the-solorigate-second-stage-activation-from-sunburst-to-teardrop-and-raindrop
+  url: https://www.microsoft.com/security/blog/2021/01/20/deep-dive-into-the-solorigate-second-stage-activation-from-sunburst-to-teardrop-and-raindrop/
   labels:
   - T1003.006
   - T1018
@@ -1126,7 +1126,7 @@ entries:
   status: unpinned
 - id: r-fb59395e26
   rank: 35
-  url: https://www.volexity.com/blog/2024/01/10/active-exploitation-of-two-zero-day-vulnerabilities-in-ivanti-connect-secure-vpn
+  url: https://www.volexity.com/blog/2024/01/10/active-exploitation-of-two-zero-day-vulnerabilities-in-ivanti-connect-secure-vpn/
   labels:
   - T1003.001
   - T1003.003
@@ -1155,7 +1155,7 @@ entries:
   status: unpinned
 - id: r-8ad98ef7e2
   rank: 36
-  url: https://www.welivesecurity.com/en/eset-research/oilrigs-outer-space-juicy-mix-same-ol-rig-new-drill-pipes
+  url: https://www.welivesecurity.com/en/eset-research/oilrigs-outer-space-juicy-mix-same-ol-rig-new-drill-pipes/
   labels:
   - T1027.013
   - T1053.005
@@ -1184,7 +1184,7 @@ entries:
   status: unpinned
 - id: r-4adde6790e
   rank: 37
-  url: https://cloud.google.com/blog/topics/threat-intelligence/unc2165-shifts-to-evade-sanctions
+  url: https://cloud.google.com/blog/topics/threat-intelligence/unc2165-shifts-to-evade-sanctions/
   labels:
   - T1012
   - T1021.001
@@ -1214,7 +1214,7 @@ entries:
   status: unpinned
 - id: r-d32fce26d7
   rank: 38
-  url: https://www.crowdstrike.com/en-us/blog/crowdstrike-services-observes-scattered-spider-escalate-attacks
+  url: https://www.crowdstrike.com/en-us/blog/crowdstrike-services-observes-scattered-spider-escalate-attacks/
   labels:
   - T1003.003
   - T1059.001
@@ -1244,7 +1244,7 @@ entries:
   status: unpinned
 - id: r-c7a17204a3
   rank: 39
-  url: https://www.volexity.com/blog/2024/11/22/the-nearest-neighbor-attack-how-a-russian-apt-weaponized-nearby-wi-fi-networks-for-covert-access
+  url: https://www.volexity.com/blog/2024/11/22/the-nearest-neighbor-attack-how-a-russian-apt-weaponized-nearby-wi-fi-networks-for-covert-access/
   labels:
   - T1003.002
   - T1003.003
@@ -1275,7 +1275,7 @@ entries:
   status: unpinned
 - id: r-b0c0c78ec8
   rank: 40
-  url: https://www.welivesecurity.com/2016/12/13/rise-telebots-analyzing-disruptive-killdisk-attacks
+  url: https://www.welivesecurity.com/2016/12/13/rise-telebots-analyzing-disruptive-killdisk-attacks/
   labels:
   - T1003.001
   - T1018
@@ -1339,7 +1339,7 @@ entries:
   status: unpinned
 - id: r-eafa43e442
   rank: 42
-  url: https://www.microsoft.com/en-us/security/blog/2023/06/14/cadet-blizzard-emerges-as-a-novel-and-distinct-russian-threat-actor
+  url: https://www.microsoft.com/en-us/security/blog/2023/06/14/cadet-blizzard-emerges-as-a-novel-and-distinct-russian-threat-actor/
   labels:
   - T1003
   - T1003.001
@@ -1372,7 +1372,7 @@ entries:
   status: unpinned
 - id: r-3f605070da
   rank: 43
-  url: https://www.sentinelone.com/labs/operation-digital-eye-chinese-apt-compromises-critical-digital-infrastructure-via-visual-studio-code-tunnels
+  url: https://www.sentinelone.com/labs/operation-digital-eye-chinese-apt-compromises-critical-digital-infrastructure-via-visual-studio-code-tunnels/
   labels:
   - T1003.001
   - T1003.002
@@ -1406,7 +1406,7 @@ entries:
   status: unpinned
 - id: r-5d16c4ffe4
   rank: 44
-  url: https://research.checkpoint.com/2026/handala-hack-unveiling-groups-modus-operandi
+  url: https://research.checkpoint.com/2026/handala-hack-unveiling-groups-modus-operandi/
   labels:
   - T1003.001
   - T1021.001
@@ -1441,7 +1441,7 @@ entries:
   status: unpinned
 - id: r-64f28505d0
   rank: 45
-  url: https://www.crowdstrike.com/blog/observations-from-the-stellarparticle-campaign
+  url: https://www.crowdstrike.com/blog/observations-from-the-stellarparticle-campaign/
   labels:
   - T1003.006
   - T1021.001
@@ -1623,7 +1623,7 @@ entries:
   status: unpinned
 - id: r-8bc28a5f92
   rank: 50
-  url: https://www.microsoft.com/en-us/security/blog/2025/07/22/disrupting-active-exploitation-of-on-premises-sharepoint-vulnerabilities
+  url: https://www.microsoft.com/en-us/security/blog/2025/07/22/disrupting-active-exploitation-of-on-premises-sharepoint-vulnerabilities/#storm-2603
   labels:
   - T1003.001
   - T1005

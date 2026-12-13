@@ -785,7 +785,7 @@ def agent_eval_run(set_dir, root, model, effort, budget_per_report, max_rules, m
         if not entries:
             raise evalset.EvalSetError("no pinned entries; run `forge agent eval pin` or pass --allow-unpinned")
         entries = sorted(entries, key=lambda e: e["rank"])[: limit or None]
-        heldout.events_by_technique(root)  # fail before spending anything if the cache is missing
+        heldout.check_ready(root)  # fail before spending anything; reads stamps only
         lock = AttackLock.load(attack_lock)
         active = load_techniques(lock, root)
         tactics = load_technique_tactics(lock, root)
