@@ -75,6 +75,9 @@ def test_release_is_draft_only():
     run = "\n".join(s.get("run", "") for s in job["steps"])
     assert "gh release create" in run and "--draft" in run and "--verify-tag" in run
     assert '--repo "$GITHUB_REPOSITORY"' in run
+    for name in ("attest", "release"):
+        steps = _jobs()[name]["steps"]
+        assert steps[1]["run"] == "cd out/dist && sha256sum -c SHA256SUMS", name
     assert "gh release edit" not in run and "--draft=false" not in run  # never publishes (D-34)
 
 
@@ -240,3 +243,9 @@ def test_newest_valid_report_is_chosen(rel, capsys):
 def test_eval_run_marks_cassette_reports():
     src = (REPO / "forge/cli.py").read_text()
     assert "cassettes=cassettes is not None" in src
+
+
+def test_unsafe_report_path_refused(rel, capsys):
+    _write(rel, "bad name;x", _report(rel))
+    assert check.main(["x", "v0.1.0", str(rel)]) == 1
+    assert "characters outside" in capsys.readouterr().err

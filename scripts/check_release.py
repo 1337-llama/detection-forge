@@ -25,6 +25,7 @@ SCHEMA = Path("agent/schemas/eval_report.schema.json")
 SET_DIR = Path("agent/eval/benchmarks/v1")
 MIN_SCORED = 15
 MAIN = "origin/main"
+SAFE_PATH = re.compile(r"[A-Za-z0-9._/-]+")
 
 
 class ReleaseError(Exception):
@@ -117,7 +118,10 @@ def main(argv: list[str]) -> int:
     try:
         version = check_tag(argv[1], root)
         if _key(version) >= (0, 1, 0):
-            print(eval_report(root).relative_to(root).as_posix())
+            rel = eval_report(root).relative_to(root).as_posix()
+            if not SAFE_PATH.fullmatch(rel):  # it goes into GITHUB_OUTPUT and a shell command
+                raise ReleaseError(f"report path {rel!r} has characters outside [A-Za-z0-9._/-]")
+            print(rel)
     except ReleaseError as e:
         print(f"check_release: {e}", file=sys.stderr)
         return 1
