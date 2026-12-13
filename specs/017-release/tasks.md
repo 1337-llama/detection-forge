@@ -1,6 +1,6 @@
 # Tasks 017: Release packaging and repository hygiene (v0.1)
 
-- [ ] T1: `scripts/release_notes.py` and `scripts/check_release.py` with tests (AC-2, AC-4, AC-7)
+- [ ] T1: `scripts/release_notes.py` and `scripts/check_release.py`, and the `cassettes` report field, with tests (AC-2, AC-4, AC-7)
 - [ ] T2: `release.yml` and static tests (AC-1, AC-3, AC-5, AC-6, AC-8)
 - [ ] T3: CHANGELOG, SECURITY, CONTRIBUTING, CODE_OF_CONDUCT, issue forms, PR template (AC-9)
 - [ ] T4: `docs/RELEASE.md`, tag ruleset in `docs/repo-settings.md`, README (AC-10)
