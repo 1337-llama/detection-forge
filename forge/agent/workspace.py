@@ -94,7 +94,12 @@ class Workspace:
         base = _git(root, "rev-parse", "HEAD").strip()
         path = (root / "build" / "agent-worktrees" / run_id).resolve()
         branch = f"agent/{run_id[:12]}"
-        _git(root, "worktree", "add", "-q", "-b", branch, str(path), base)
+        _git(root, "worktree", "add", "-q", "--no-checkout", "-b", branch, str(path), base)
+        # spec 013 AC-6, D-32: the eval's held-out pointers and labels are never in the agent's tree.
+        _git(path, "sparse-checkout", "set", "--no-cone", "/*", "!/agent/eval/")
+        _git(path, "checkout", "-q", branch)
+        if (path / "agent" / "eval").exists():
+            raise WorkspaceAbort("sparse checkout did not exclude agent/eval/")
         return cls(root, path, branch, base)
 
     def benign_files(self) -> list[str]:

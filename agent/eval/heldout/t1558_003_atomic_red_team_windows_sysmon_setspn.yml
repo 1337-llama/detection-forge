@@ -1,0 +1,8 @@
+# Held-out TP fixture pointer (spec 013 AC-4, D-32). Never copied into the repository.
+technique: T1558.003
+origin: splunk/attack_data T1558.003/atomic_red_team/windows-sysmon_setspn.log
+url: https://media.githubusercontent.com/media/splunk/attack_data/master/datasets/attack_techniques/T1558.003/atomic_red_team/windows-sysmon_setspn.log
+sha256: bfb8c159969b27160534564e99642c737dcf9839bd4e303c37edbc7ff8a102bd
+size: 1435463
+license: Apache-2.0
+format: attack-data-xml

@@ -1,0 +1,8 @@
+# Held-out TP fixture pointer (spec 013 AC-4, D-32). Never copied into the repository.
+technique: T1552.006
+origin: splunk/attack_data T1552.006/findstr_gpp_discovery/windows-4688.log
+url: https://media.githubusercontent.com/media/splunk/attack_data/master/datasets/attack_techniques/T1552.006/findstr_gpp_discovery/windows-4688.log
+sha256: 33af56567e63a5a1160a5b2ca5cb6054a8bd8d4dcd9041d0ff07b1217c1159f8
+size: 22319
+license: Apache-2.0
+format: attack-data-xml

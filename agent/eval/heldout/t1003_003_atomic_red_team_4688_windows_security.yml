@@ -1,0 +1,8 @@
+# Held-out TP fixture pointer (spec 013 AC-4, D-32). Never copied into the repository.
+technique: T1003.003
+origin: splunk/attack_data T1003.003/atomic_red_team/4688_windows-security.log
+url: https://media.githubusercontent.com/media/splunk/attack_data/master/datasets/attack_techniques/T1003.003/atomic_red_team/4688_windows-security.log
+sha256: 81e1d4e381f4dc38b97c48f9fa5b0ab0b098810c321b7d4599029a9f22530259
+size: 11176
+license: Apache-2.0
+format: attack-data-xml

@@ -1,0 +1,8 @@
+# Held-out TP fixture pointer (spec 013 AC-4, D-32). Never copied into the repository.
+technique: T1552.001
+origin: splunk/attack_data T1552.001/winscp_access/winscp_phnatom.log
+url: https://media.githubusercontent.com/media/splunk/attack_data/master/datasets/attack_techniques/T1552.001/winscp_access/winscp_phnatom.log
+sha256: 8e0593b170c1b05f3cbdfe6dafbd68a0a3642582098c915d9768ae23c55e63b4
+size: 6224
+license: Apache-2.0
+format: attack-data-xml
