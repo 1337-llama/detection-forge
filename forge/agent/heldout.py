@@ -44,7 +44,8 @@ def cache_dir(root: Path) -> Path:
 def load_pointers(root: Path) -> list[Pointer]:
     import jsonschema
 
-    schema = json.loads((Path(__file__).resolve().parents[1] / "schemas" / "heldout.schema.json").read_text())
+    path = Path(__file__).resolve().parents[2] / "agent" / "schemas" / "heldout.schema.json"
+    schema = json.loads(path.read_text())
     v = jsonschema.Draft202012Validator(schema)
     out = []
     for p in sorted((root / POINTER_DIR).glob("*.yml")):
