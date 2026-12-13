@@ -8,7 +8,7 @@
 | Doc | Status | What it is |
 |---|---|---|
 | [IDEA.md](IDEA.md) | Ready for design | Problem, goals, MVP focus, stress test, success metrics |
-| [DESIGN.md](DESIGN.md) | Approved (v1.7) | Requirements, architecture, threat model, AI design, milestones and spec backlog. Decisions in [docs/adr](docs/adr/) |
+| [DESIGN.md](DESIGN.md) | Approved (v1.18) | Requirements, architecture, threat model, AI design, milestones and spec backlog. Decisions in [docs/adr](docs/adr/) |
 | [CLAUDE.md](CLAUDE.md) | Active | Project context and guardrails for Claude |
 
 ## The core idea in one picture
