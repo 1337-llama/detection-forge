@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Ready |
+| Status | In progress |
 | Traces to | FR-016, G6, NFR-003 (held-out isolation), NFR-004, NFR-005, T-12, R1, ADR-0004, DESIGN.md §5.6, §8.4, §10, D-11, D-30–D-33 |
 | Milestone | M4 (v0.1 release: "Eval report published") |
 | Depends on | Specs 004 (fixture importer, pointers), 005 (fast tier), 010–012 (agent pipeline, traces, cassettes) |
@@ -22,7 +22,7 @@
 - AC-3: Labels MAY be extended only by adding entries to `extra_labels` with `label_source: maintainer` and a one-line reason. The report SHALL show scores both with and without maintainer labels.
 
 ### Held-out fixtures (D-32, NFR-003, T-12)
-- AC-4: `agent/eval/heldout/*.yml` SHALL be pointers (schema `forge/schemas/heldout.schema.json`): `technique`, `url` (raw file on `media.githubusercontent.com`), `sha256` (the file's Git LFS object id), `license: Apache-2.0`, `origin`, and an import `format` the spec 004 importer supports. No pointer may reference a file already used under `fixtures/` (checked by a test against the sidecars' `origin`).
+- AC-4: `agent/eval/heldout/*.yml` SHALL be pointers (schema `agent/schemas/heldout.schema.json`): `technique`, `url` (raw file on `media.githubusercontent.com`), `sha256` (the file's Git LFS object id), `license: Apache-2.0`, `origin`, and an import `format` the spec 004 importer supports. No pointer may reference a file already used under `fixtures/` (checked by a test against the sidecars' `origin`).
 - AC-5: `forge agent eval fetch-heldout` SHALL download each pointer, verify the hash, import it with the spec 004 importer, and write the JSONL to `$XDG_CACHE_HOME/detection-forge/heldout/` (default `~/.cache/...`), refusing a cache path inside the repository.
 - AC-6: THE authoring worktree SHALL be created sparse with `agent/eval/` excluded, and `eval run` SHALL load held-out data only after extract and author have finished for an entry. Tests SHALL assert (a) that the worktree has no `agent/eval/` directory; (b) using a test held-out fixture made of unique canary values, that no captured model request contains a canary; and (c) with a `sys.addaudithook` hook recording `open` events during extract and author, that nothing under `agent/eval/` or the held-out cache is opened. Real event values such as `lsass.exe` are too common to test for.
 
@@ -45,7 +45,7 @@
 ## Known limitations
 - **Labels are incomplete.** ATT&CK cites a report only for the procedures ATT&CK chose to record, so a correct extraction can count as a false positive. Precision is therefore a lower bound. The report lists unlabeled extractions so the maintainer can add `extra_labels` (AC-3), and both scores are shown.
 - **Small sample.** With 20 reports, the intervals are wide. The report states this, and the set grows in v0.2 (DESIGN.md §16).
-- **Link rot.** Vendor pages move. Entries that can't be fetched are reported and excluded, not replaced, so the set stays the set.
+- **Link rot.** Before pinning, `pin` walks down the ranked list past pages that don't load (AC-2). After pinning, an entry whose page later fails to load or changes is excluded from that run and reported, not replaced, so a pinned set stays the same set.
 - **Held-out hit rate is a proxy.** A hit on a public attack dataset shows the rule generalizes beyond its own synthetic events. It says nothing about false positives in a real environment, beyond the benign baseline.
 - **Training contamination.** These reports are public and older than the model's training data, so the model may have seen them, and their ATT&CK mappings. Extraction scores are likely optimistic for that reason.
 - **Correlated trials.** Labels within one report aren't independent, so micro-averaged Wilson intervals are too narrow. The macro average per report is shown next to them.

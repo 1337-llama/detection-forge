@@ -1,0 +1,8 @@
+# Held-out TP fixture pointer (spec 013 AC-4, D-32). Never copied into the repository.
+technique: T1555.004
+origin: splunk/attack_data T1555.004/vaultcli_creds/vaultcli.log
+url: https://media.githubusercontent.com/media/splunk/attack_data/master/datasets/attack_techniques/T1555.004/vaultcli_creds/vaultcli.log
+sha256: ede9eea2f88f699083672c80a049b1e4dd990ce950cf5338fc1fde7eb592297c
+size: 3130
+license: Apache-2.0
+format: attack-data-xml

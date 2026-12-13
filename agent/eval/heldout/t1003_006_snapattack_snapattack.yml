@@ -1,0 +1,8 @@
+# Held-out TP fixture pointer (spec 013 AC-4, D-32). Never copied into the repository.
+technique: T1003.006
+origin: splunk/attack_data T1003.006/snapattack/snapattack.log
+url: https://media.githubusercontent.com/media/splunk/attack_data/master/datasets/attack_techniques/T1003.006/snapattack/snapattack.log
+sha256: 56d382a7d08b2ac8ead211e8c6d98d86a722c903b88b6400ef82ec495575b998
+size: 2992
+license: Apache-2.0
+format: attack-data-xml

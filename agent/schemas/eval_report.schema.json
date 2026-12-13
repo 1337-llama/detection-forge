@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "forge agent eval report (spec 013 AC-9)",
+  "type": "object",
+  "required": ["schema", "generated_at", "incomplete", "set", "model", "prompt_versions", "commit", "scope",
+               "budget_per_report_usd", "metrics", "metrics_with_maintainer_labels", "targets", "entries", "limitations"],
+  "$defs": {
+    "prop": {"type": "object", "additionalProperties": false, "required": ["k", "n", "p", "lo", "hi"],
+             "properties": {"k": {"type": "integer", "minimum": 0}, "n": {"type": "integer", "minimum": 0},
+                            "p": {"type": ["number", "null"]}, "lo": {"type": ["number", "null"]},
+                            "hi": {"type": ["number", "null"]}}},
+    "metrics": {"type": "object", "required": ["scored", "precision", "recall", "pr_rate", "heldout_hit_rate",
+                                               "heldout_hit_rate_unconditional", "benign_hits", "cost_usd", "latency_s"],
+                "properties": {"precision": {"$ref": "#/$defs/prop"}, "recall": {"$ref": "#/$defs/prop"},
+                               "pr_rate": {"$ref": "#/$defs/prop"}, "heldout_hit_rate": {"$ref": "#/$defs/prop"},
+                               "heldout_hit_rate_unconditional": {"$ref": "#/$defs/prop"},
+                               "benign_hits": {"type": "integer", "minimum": 0}}}
+  },
+  "properties": {
+    "schema": {"const": 1},
+    "incomplete": {"type": "boolean"},
+    "set": {"type": "object", "required": ["path", "sha256", "attack_version", "entries", "by_status"]},
+    "model": {"type": "object", "required": ["requested", "served"]},
+    "metrics": {"$ref": "#/$defs/metrics"},
+    "metrics_with_maintainer_labels": {"$ref": "#/$defs/metrics"},
+    "targets": {"type": "object", "additionalProperties": {"type": ["boolean", "null"]}},
+    "entries": {"type": "array", "items": {"type": "object", "required": ["id", "url", "status", "labels", "extracted",
+                                                                          "out_of_scope", "unscored_parents", "rules"]}},
+    "limitations": {"type": "array", "items": {"type": "string"}, "minItems": 1}
+  }
+}

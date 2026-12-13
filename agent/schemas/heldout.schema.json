@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Held-out TP fixture pointer (spec 013 AC-4)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["technique", "origin", "url", "sha256", "size", "license", "format"],
+  "properties": {
+    "technique": {"type": "string", "pattern": "^T\\d{4}(\\.\\d{3})?$"},
+    "origin": {"type": "string", "pattern": "^splunk/attack_data "},
+    "url": {"type": "string", "pattern": "^https://media\\.githubusercontent\\.com/media/splunk/attack_data/"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "size": {"type": "integer", "minimum": 1, "maximum": 50000000},
+    "license": {"const": "Apache-2.0"},
+    "format": {"const": "attack-data-xml"}
+  }
+}

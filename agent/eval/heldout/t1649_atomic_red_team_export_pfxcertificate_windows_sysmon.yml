@@ -1,0 +1,8 @@
+# Held-out TP fixture pointer (spec 013 AC-4, D-32). Never copied into the repository.
+technique: T1649
+origin: splunk/attack_data T1649/atomic_red_team/export_pfxcertificate_windows-sysmon.log
+url: https://media.githubusercontent.com/media/splunk/attack_data/master/datasets/attack_techniques/T1649/atomic_red_team/export_pfxcertificate_windows-sysmon.log
+sha256: ce24258aaad3312badd5fc8df7836fa7eafdbf9a4eeefa1aed24ed87fcba8a26
+size: 12624
+license: Apache-2.0
+format: attack-data-xml

@@ -678,5 +678,157 @@ def agent_run(report_spec, root, model, effort, budget, max_rules, repo, dry_run
     sys.exit(step(args))
 
 
+
+@agent.group("eval")
+def agent_eval() -> None:
+    """Benchmark the agent (spec 013): build-set, pin, fetch-heldout, run."""
+
+
+@agent_eval.command("build-set")
+@click.option("--out", type=click.Path(dir_okay=False, path_type=Path),
+              default=Path("agent/eval/benchmarks/v1/set.yml"), show_default=True)
+@click.option("--root", type=click.Path(file_okay=False, path_type=Path), default=Path("."))
+@click.option("--attack-lock", type=click.Path(dir_okay=False, path_type=Path), default=DEFAULT_LOCK)
+def agent_eval_build_set(out, root, attack_lock) -> None:
+    """Generate the benchmark set from the pinned ATT&CK bundle (AC-1)."""
+    from .agent import evalset
+    from .attack import bundle_path
+
+    try:
+        lock = AttackLock.load(attack_lock)
+        bundle = json.loads(bundle_path(lock, root).read_text(encoding="utf-8"))
+    except (AttackDataError, OSError, ValueError) as e:
+        click.echo(f"error: {e}", err=True)
+        sys.exit(2)
+    data = evalset.build(bundle, lock.version)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(evalset.dump(data), encoding="utf-8")
+    click.echo(f"build-set: {len(data['entries'])} candidates ranked; pin takes the first "
+               f"{data['selection']['size']} that load; wrote {out}")
+
+
+@agent_eval.command("pin")
+@click.option("--set", "set_dir", type=click.Path(file_okay=False, path_type=Path),
+              default=Path("agent/eval/benchmarks/v1"), show_default=True)
+def agent_eval_pin(set_dir) -> None:
+    """Fetch entries in rank order and pin 20 by SHA-256 (AC-2). No report text is stored."""
+    from .agent import evalset
+    from .agent.report import load
+
+    try:
+        data = evalset.pin(evalset.load(set_dir), load)
+    except evalset.EvalSetError as e:
+        click.echo(f"error: {e}", err=True)
+        sys.exit(2)
+    (set_dir / "set.yml").write_text(evalset.dump(data), encoding="utf-8")
+    counts: dict[str, int] = {}
+    for e in data["entries"]:
+        counts[e["status"]] = counts.get(e["status"], 0) + 1
+    click.echo("pin: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())))
+    sys.exit(0 if counts.get("pinned", 0) >= data["selection"]["size"] else 1)
+
+
+@agent_eval.command("fetch-heldout")
+@click.option("--root", type=click.Path(file_okay=False, path_type=Path), default=Path("."))
+def agent_eval_fetch_heldout(root) -> None:
+    """Download, verify and import held-out fixtures into the user cache (AC-5)."""
+    from .agent import heldout
+
+    try:
+        errors = heldout.fetch(root)
+    except heldout.HeldoutError as e:
+        click.echo(f"error: {e}", err=True)
+        sys.exit(2)
+    for e in errors:
+        click.echo(f"error: {e}", err=True)
+    click.echo(f"fetch-heldout: {len(heldout.load_pointers(root)) - len(errors)} ready in {heldout.cache_dir(root)}")
+    sys.exit(1 if errors else 0)
+
+
+@agent_eval.command("run")
+@click.option("--set", "set_dir", type=click.Path(file_okay=False, path_type=Path),
+              default=Path("agent/eval/benchmarks/v1"), show_default=True)
+@click.option("--root", type=click.Path(file_okay=False, path_type=Path), default=Path("."))
+@click.option("--model", default="claude-sonnet-5-5", show_default=True)
+@click.option("--effort", type=click.Choice(["low", "medium", "high", "xhigh", "max"]), default="high",
+              show_default=True)
+@click.option("--budget-per-report", type=float, default=1.0, show_default=True)
+@click.option("--max-rules", type=click.IntRange(1, 10), default=3, show_default=True)
+@click.option("--max-iterations", type=click.IntRange(1, 10), default=5, show_default=True)
+@click.option("--limit", type=click.IntRange(1, 1000), default=None)
+@click.option("--allow-unpinned", is_flag=True, help="Score entries that have no pinned hash.")
+@click.option("--cassettes", type=click.Path(file_okay=False, path_type=Path), default=None)
+@click.option("--record", is_flag=True)
+@click.option("--out-dir", type=click.Path(file_okay=False, path_type=Path), default=Path("agent/eval/reports"))
+@click.option("--attack-lock", type=click.Path(dir_okay=False, path_type=Path), default=DEFAULT_LOCK)
+def agent_eval_run(set_dir, root, model, effort, budget_per_report, max_rules, max_iterations, limit, allow_unpinned,
+                   cassettes, record, out_dir, attack_lock) -> None:
+    """Run extract and author on every entry and write the scored report (AC-7 to AC-10).
+    Exit 0 run complete, 2 configuration error, 3 API unavailable (partial report written)."""
+    import subprocess
+
+    from . import coverage as cov
+    from .agent import author as au
+    from .agent import evalset, heldout
+    from .agent import evaluate as ev
+    from .agent import extract as ex
+    from .agent.extract import supported_log_sources
+    from .agent.model import AnthropicClient, CassetteClient, CassetteMissing, ModelError
+    from .agent.report import load
+    from .attack import load_technique_tactics
+
+    if record and cassettes is None:
+        raise click.UsageError("--record needs --cassettes")
+    try:
+        data = evalset.load(set_dir)
+        entries = [e for e in data["entries"] if e["status"] == "pinned" or (allow_unpinned and e["status"] == "unpinned")]
+        if not entries:
+            raise evalset.EvalSetError("no pinned entries; run `forge agent eval pin` or pass --allow-unpinned")
+        entries = sorted(entries, key=lambda e: e["rank"])[: limit or None]
+        heldout.check_ready(root)  # fail before spending anything; reads stamps only
+        lock = AttackLock.load(attack_lock)
+        active = load_techniques(lock, root)
+        tactics = load_technique_tactics(lock, root)
+        rules = cov.load_rules(root)
+        cases_, results = _fast_results(root)
+        techs = cov.compute(root, rules, cases_, results)
+        levels = {t: (v.level, [r for r, _, _ in v.rules]) for t, v in techs.items()}
+        client = (CassetteClient(cassettes, AnthropicClient() if record else None) if cassettes is not None
+                  else AnthropicClient())
+        ctx = ev.Context(root=root, client=client, active=active, scope=set(data["scope"]) & set(active),
+                         plan_inputs=(levels, tactics, supported_log_sources()),
+                         heldout=lambda: heldout.events_by_technique(root), load_report=load, model=model,
+                         effort=effort, budget=budget_per_report, max_rules=max_rules, max_iterations=max_iterations,
+                         forbidden=(root / "agent" / "eval", heldout.cache_dir(root)))
+    except (evalset.EvalSetError, heldout.HeldoutError, AttackDataError, cov.CoverageError, OSError,
+            ValueError) as e:
+        click.echo(f"error: {e}", err=True)
+        sys.exit(2)
+    scored, code = [], 0
+    for e in entries:
+        try:
+            scored.append(ev.run_entry(e, ctx))
+            click.echo(f"eval: {e['id']} {scored[-1].status}")
+        except ModelError as err:
+            click.echo(f"model unavailable: {err}", err=True)
+            code = 3
+            break
+        except (ev.IsolationError, ex.ExtractError, CassetteMissing, OSError) as err:
+            click.echo(f"error: {err}", err=True)
+            sys.exit(2)
+    served = {m for e in scored for m in e.served}
+    commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True,
+                            check=False).stdout.strip()
+    rep = ev.build_report(set_dir, data, scored, ctx, served=served,
+                          prompt_versions={"extract": ex.PROMPT_VERSION, "author": au.PROMPT_VERSION},
+                          commit=commit, incomplete=code == 3)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stem = f"{set_dir.name}_{re.sub(r'[^a-z0-9.-]', '', model.lower())}_{rep['generated_at'][:10]}"
+    (out_dir / f"{stem}.json").write_text(json.dumps(rep, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (out_dir / f"{stem}.md").write_text(ev.render_md(rep), encoding="utf-8")
+    click.echo(f"eval: {len(scored)} entries; wrote {out_dir / stem}.json and .md")
+    sys.exit(code)
+
+
 if __name__ == "__main__":
     main()

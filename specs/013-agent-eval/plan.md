@@ -16,7 +16,7 @@
 | `forge/agent/evaluate.py` | New | Run, score, report |
 | `forge/agent/workspace.py` | Changed | Sparse worktree |
 | `forge/cli.py` | Changed | `forge agent eval` group |
-| `agent/schemas/eval_set.schema.json`, `eval_report.schema.json`, `forge/schemas/heldout.schema.json` | New | Schemas |
+| `agent/schemas/eval_set.schema.json`, `eval_report.schema.json`, `agent/schemas/heldout.schema.json` | New | Schemas |
 | `agent/eval/benchmarks/v1/set.yml`, `agent/eval/heldout/*.yml` | New | Data (pointers and labels only) |
 | `tests/unit/test_agent_eval.py`, `tests/agent/eval/` | New | AC-1–AC-11 |
 

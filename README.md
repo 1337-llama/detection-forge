@@ -133,8 +133,20 @@ uv run forge agent run --report report.html
 
 The command refuses a key file inside the repository, behind a symlink, owned by someone else, readable by group or others, or in a directory that group or others can write to. On Windows only the first two checks run. Adding a login to `.github/forge-bots.txt` (fine-grained path) is flagged by the sabotage check (SB030), so the maintainer approves that change.
 
+## Agent evaluation (spec 013)
+`forge agent eval` measures the agent on a benchmark set and writes a versioned report to `agent/eval/reports/`:
+
+```bash
+uv run forge agent eval build-set       # regenerate agent/eval/benchmarks/v1/set.yml from the pinned ATT&CK bundle
+uv run forge agent eval pin             # fetch in rank order, pin 20 reports by SHA-256 (no text is stored)
+uv run forge agent eval fetch-heldout   # held-out attack_data files into ~/.cache/detection-forge/heldout
+uv run forge agent eval run             # extract + author per report, scored; never opens a PR
+```
+
+The set is built by code, not by hand (D-30). It takes the threat reports ATT&CK cites in group and campaign `uses` relationships, keeps the ones with at least 2 of the 13 seed techniques, and uses ATT&CK's own mappings as labels. Held-out TP fixtures are 12 `splunk/attack_data` files (Apache-2.0) that no rule's tests use. Only pointers are committed, and the data lives in a cache outside the repository. The authoring worktree is sparse without `agent/eval/`, held-out data is loaded only after authoring finishes, and an audit hook fails the run if any agent step opens it (D-32). Note that the sparse worktree turns on `extensions.worktreeConfig` in the repository's git config, which stays set (VERIFY: minimum git version; tested on git 2.43). Every proportion in the report comes with k/n and a Wilson 95% interval (D-33). The report also states its limits: incomplete ATT&CK labels make precision a lower bound, and the sample is small, possibly in the model's training data, and correlated within each report.
+
 ## Next steps
-1. Spec 013 (eval) toward v0.1. The maintainer records the spec 010 and 011 cassettes, runs the spec 009 T8 evidence, and sets up the agent's GitHub identity for spec 012 (see `DESIGN.md` §15).
+1. v0.1: the maintainer pins the benchmark set, records the spec 010 and 011 cassettes, runs the spec 009 T8 evidence, and sets up the agent's GitHub identity for spec 012, and runs `forge agent eval run` to publish the first eval report (see `DESIGN.md` §15).
 
 Deploying the ES|QL output: use `pipelines/es_index_template.json` (lowercase-normalized `keyword` strings with a `cased` sub-field, `EventID` as `long`). Without it, matching is case-sensitive and differs from Sigma ([ADR-0006](docs/adr/0006-case-insensitive-esql.md)).
 

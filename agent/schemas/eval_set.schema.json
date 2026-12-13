@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "forge agent eval benchmark set (spec 013 AC-1 to AC-3)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "attack_version", "scope", "selection", "entries"],
+  "properties": {
+    "version": {"type": "integer"},
+    "attack_version": {"type": "string"},
+    "scope": {"type": "array", "items": {"type": "string", "pattern": "^T\\d{4}(\\.\\d{3})?$"}, "minItems": 1},
+    "selection": {"type": "object"},
+    "entries": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "rank", "url", "labels", "scope_labels", "label_source", "extra_labels", "sha256", "pinned_at",
+                   "status"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^r-[0-9a-f]{10}$"},
+        "rank": {"type": "integer", "minimum": 1},
+        "url": {"type": "string", "pattern": "^(https://|file:)"},
+        "labels": {"type": "array", "items": {"type": "string", "pattern": "^T\\d{4}(\\.\\d{3})?$"}},
+        "scope_labels": {"type": "array", "items": {"type": "string", "pattern": "^T\\d{4}(\\.\\d{3})?$"}},
+        "label_source": {"type": "string"},
+        "extra_labels": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["technique", "label_source", "reason"],
+          "properties": {"technique": {"type": "string", "pattern": "^T\\d{4}(\\.\\d{3})?$"},
+                         "label_source": {"const": "maintainer"}, "reason": {"type": "string", "minLength": 5}}}},
+        "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "pinned_at": {"type": ["string", "null"]},
+        "status": {"enum": ["unpinned", "pinned", "unavailable", "reserve"]},
+        "reason": {"type": "string"}
+      }}}
+  }
+}
