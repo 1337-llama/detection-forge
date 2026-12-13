@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Ready |
+| Status | In progress |
 | Traces to | DESIGN.md §11 (Release v0.1), §12 M4, T-03, T-07, T-08, NFR-003, D-34 |
 | Milestone | M4 (v0.1 release) |
 | Depends on | Specs 001–013 (everything the release ships), spec 013 T7 (the first eval report) |

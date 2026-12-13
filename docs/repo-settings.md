@@ -22,3 +22,23 @@ Settings that live in GitHub rather than in files. Spec 001 AC-14.
 ## How to apply
 
 Settings → Rules → Rulesets → New branch ruleset, and enter the values above. To check: `gh api repos/<owner>/detection-forge/rulesets` lists the ruleset, and `gh api repos/<owner>/detection-forge/rulesets/<id>` shows its rules and bypass actors.
+
+## Tag ruleset: `protect-release-tags` (spec 017 AC-10)
+
+Tags matching `v*` start the release workflow, so only the maintainer may create them.
+
+| Setting | Value |
+|---|---|
+| Target | Tags matching `refs/tags/v*` |
+| Enforcement | Active |
+| Restrict creations | On |
+| Restrict updates | On |
+| Restrict deletions | On |
+| Block force pushes | On |
+| Bypass list | Repository admin role only (always) |
+
+**Why:** the release job's `release` and `attest` jobs hold `contents: write` and the OIDC token. The workflow already refuses a tag whose commit is not on `main` (spec 017 AC-2) and only creates a draft, but limiting who can tag keeps the trigger itself in the maintainer's hands.
+
+## Private vulnerability reporting (spec 017 AC-10)
+
+Settings → Code security → Private vulnerability reporting → **Enable**. `SECURITY.md` and the issue chooser point reporters here. To check: `gh api repos/<owner>/detection-forge/private-vulnerability-reporting` returns `{"enabled": true}`.

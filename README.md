@@ -1,5 +1,7 @@
 # Detection Forge
 
+[![test](https://github.com/1337-llama/detection-forge/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/1337-llama/detection-forge/actions/workflows/test.yml) [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 > Detection engineering run like software engineering. Sigma rules in Git, every rule proven against real attack telemetry in CI, ATT&CK coverage that is measured instead of claimed, and an AI agent that turns threat reports into tested, reviewable detection PRs.
 
 **Theme:** AI for Security · **Stage:** 3: Build
@@ -10,6 +12,9 @@
 | [IDEA.md](IDEA.md) | Ready for design | Problem, goals, MVP focus, stress test, success metrics |
 | [DESIGN.md](DESIGN.md) | Approved (v1.18) | Requirements, architecture, threat model, AI design, milestones and spec backlog. Decisions in [docs/adr](docs/adr/) |
 | [CLAUDE.md](CLAUDE.md) | Active | Project context and guardrails for Claude |
+| [CHANGELOG.md](CHANGELOG.md) | Active | What each release contains |
+| [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Active | How to contribute, report a vulnerability, and behave |
+| [docs/RELEASE.md](docs/RELEASE.md) | Active | How a release is cut (spec 017) |
 
 ## The core idea in one picture
 
@@ -145,8 +150,12 @@ uv run forge agent eval run             # extract + author per report, scored; n
 
 The set is built by code, not by hand (D-30). It takes the threat reports ATT&CK cites in group and campaign `uses` relationships, keeps the ones with at least 2 of the 13 seed techniques, and uses ATT&CK's own mappings as labels. Held-out TP fixtures are 12 `splunk/attack_data` files (Apache-2.0) that no rule's tests use. Only pointers are committed, and the data lives in a cache outside the repository. The authoring worktree is sparse without `agent/eval/`, held-out data is loaded only after authoring finishes, and an audit hook fails the run if any agent step opens it (D-32). Note that the sparse worktree turns on `extensions.worktreeConfig` in the repository's git config, which stays set (VERIFY: minimum git version; tested on git 2.43). Every proportion in the report comes with k/n and a Wilson 95% interval (D-33). The report also states its limits: incomplete ATT&CK labels make precision a lower bound, and the sample is small, possibly in the model's training data, and correlated within each report.
 
+## Releases (spec 017)
+Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`. A read-only `build` job checks that the tag matches the version and points at a commit on `main`, runs the tests, and builds the sdist, wheel, coverage layer, CycloneDX SBOM and `SHA256SUMS`. From 0.1.0 on, it also requires an eval report from a live, complete run. An `attest` job adds build provenance once the repository is public, and a `release` job creates a **draft** release that a person reviews and publishes (D-34). The steps are in [docs/RELEASE.md](docs/RELEASE.md).
+
 ## Next steps
-1. v0.1: the maintainer pins the benchmark set, records the spec 010 and 011 cassettes, runs the spec 009 T8 evidence, and sets up the agent's GitHub identity for spec 012, and runs `forge agent eval run` to publish the first eval report (see `DESIGN.md` §15).
+1. v0.1: the maintainer pins the benchmark set, records the spec 010 and 011 cassettes, runs the spec 009 T8 evidence, sets up the agent's GitHub App for spec 012, runs `forge agent eval run` for the first eval report, and then follows [docs/RELEASE.md](docs/RELEASE.md): apply the tag ruleset, bump to `0.1.0`, tag, and publish the draft.
+2. Graduate (`docs/WORKFLOW.md` Stage 4): make the repository public, add a demo recording, and write the launch post.
 
 Deploying the ES|QL output: use `pipelines/es_index_template.json` (lowercase-normalized `keyword` strings with a `cased` sub-field, `EventID` as `long`). Without it, matching is case-sensitive and differs from Sigma ([ADR-0006](docs/adr/0006-case-insensitive-esql.md)).
 

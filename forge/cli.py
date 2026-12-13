@@ -821,7 +821,8 @@ def agent_eval_run(set_dir, root, model, effort, budget_per_report, max_rules, m
                             check=False).stdout.strip()
     rep = ev.build_report(set_dir, data, scored, ctx, served=served,
                           prompt_versions={"extract": ex.PROMPT_VERSION, "author": au.PROMPT_VERSION},
-                          commit=commit, incomplete=code == 3)
+                          commit=commit, incomplete=code == 3,
+                          cassettes=cassettes is not None)  # spec 017 AC-4: replayed runs are not release evidence
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = f"{set_dir.name}_{re.sub(r'[^a-z0-9.-]', '', model.lower())}_{rep['generated_at'][:10]}"
     (out_dir / f"{stem}.json").write_text(json.dumps(rep, indent=2, sort_keys=True) + "\n", encoding="utf-8")
