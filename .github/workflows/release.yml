@@ -1,0 +1,123 @@
+name: release
+
+# Builds the release assets from a maintainer-pushed tag into a DRAFT release
+# (spec 017, DESIGN.md D-34). A person reads the draft and publishes it; this
+# workflow never publishes, bumps the version or creates tags. Tags matching v*
+# are limited to the maintainer by a tag ruleset (docs/repo-settings.md).
+#
+# Three jobs (AC-1): only `build` checks out code and runs dependencies, and it
+# can only read. `attest` and `release` hold the write permissions and the OIDC
+# token, and only download the build artifact.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # AC-2 ancestry check against origin/main
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32" # pinned: SBOM export is a uv preview feature (AC-5)
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/attack
+          key: attack-${{ hashFiles('forge/data/attack.lock') }}
+      - run: uv sync --locked
+      - name: Preconditions (AC-2, AC-4, AC-7)
+        id: pre
+        run: |
+          report="$(uv run python scripts/check_release.py "$TAG")"
+          echo "report=$report" >> "$GITHUB_OUTPUT"
+          mkdir -p out
+          uv run python scripts/release_notes.py "${TAG#v}" > out/notes.md
+      - run: uv run python scripts/fetch_attack.py
+      - name: Fast tier
+        run: uv run forge test --require-coverage --json-out build/tests.json
+      - name: Coverage
+        run: uv run forge coverage --results build/tests.json --out build/coverage
+      - name: Build, SBOM and checksums (AC-5)
+        env:
+          REPORT: ${{ steps.pre.outputs.report }}
+        run: |
+          rm -rf dist && uv build --out-dir dist
+          uv export --format cyclonedx1.5 --preview-features sbom-export --frozen --no-dev \
+            > "dist/detection-forge-${TAG}.cdx.json"
+          cp build/coverage/layer.json "dist/coverage-layer-${TAG}.json"
+          cp build/coverage/summary.md "dist/coverage-summary-${TAG}.md"
+          if [ -n "$REPORT" ]; then
+            cp "$REPORT" "dist/eval-report-${TAG}.json"
+            cp "${REPORT%.json}.md" "dist/eval-report-${TAG}.md"
+          fi
+          (cd dist && sha256sum -- * > SHA256SUMS)
+          cat dist/SHA256SUMS
+          mv dist out/dist
+      - name: Attestation note (AC-6)
+        if: ${{ github.event.repository.private }}
+        run: echo "::notice::Private repository; the provenance attestation job is skipped (spec 017 AC-6)."
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: out/
+          if-no-files-found: error
+
+  attest:
+    needs: build
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: out
+      - name: Verify checksums
+        run: cd out/dist && sha256sum -c SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            out/dist/*.whl
+            out/dist/*.tar.gz
+            out/dist/*.cdx.json
+
+  release:
+    needs: [build, attest]
+    # attest is skipped on a private repository; the release still drafts.
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.attest.result == 'success' || needs.attest.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: out
+      - name: Verify checksums
+        run: cd out/dist && sha256sum -c SHA256SUMS
+      - name: Draft release (AC-8)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" out/dist/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "Detection Forge $TAG" --notes-file out/notes.md

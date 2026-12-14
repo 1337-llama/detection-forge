@@ -313,7 +313,7 @@ def test_report_schema_and_markdown(repo, tmp_path):
     (set_dir / "set.yml").write_text("x: 1\n")
     rep = ev.build_report(set_dir, {"attack_version": "20.1"}, scores, ctx, served={"claude-sonnet-5-5"},
                           prompt_versions={"extract": "extract_v1", "author": "author_v1"}, commit="a" * 64,
-                          incomplete=False)
+                          incomplete=False, cassettes=True)
     jsonschema.validate(json.loads(json.dumps(rep)),
                         json.loads((REPO / "agent/schemas/eval_report.schema.json").read_text()))
     md = ev.render_md(rep)

@@ -1,0 +1,39 @@
+name: Detection request
+description: Propose a new rule or a gap in an existing one.
+labels: [detection]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        v0.1 covers Windows credential access (TA0006) on Sysmon and the Windows Security log. Use fictional data only, and never attach real-environment logs.
+  - type: input
+    id: technique
+    attributes:
+      label: ATT&CK technique ID
+      placeholder: T1003.001
+    validations:
+      required: true
+  - type: input
+    id: logsource
+    attributes:
+      label: Log source
+      placeholder: windows / process_creation (Sysmon 1)
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Behavior to detect
+      description: What the attacker does and what the telemetry shows.
+    validations:
+      required: true
+  - type: textarea
+    id: telemetry
+    attributes:
+      label: Public test telemetry
+      description: A public dataset file (with its license) or an Atomic Red Team test that produces the behavior in a lab.
+  - type: textarea
+    id: references
+    attributes:
+      label: References
+      description: Public threat reports or documentation.

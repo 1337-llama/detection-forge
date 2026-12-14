@@ -325,7 +325,7 @@ def score_rule(wt: Path, r, heldout: dict) -> RuleScore:
 # --- report (AC-9) ---------------------------------------------------------------------
 
 def build_report(set_dir: Path, data: dict, entries: list[EntryScore], ctx: Context, *, served: set[str],
-                 prompt_versions: dict, commit: str, incomplete: bool) -> dict:
+                 prompt_versions: dict, commit: str, incomplete: bool, cassettes: bool) -> dict:
     by_status: dict[str, int] = {}
     for e in entries:
         by_status[e.status] = by_status.get(e.status, 0) + 1
@@ -333,7 +333,7 @@ def build_report(set_dir: Path, data: dict, entries: list[EntryScore], ctx: Cont
     mx = aggregate(entries, with_extra=True)
     return {
         "schema": 1, "generated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "incomplete": incomplete, "set": {"path": set_dir.as_posix(), "sha256": evalset.set_hash(set_dir),
+        "incomplete": incomplete, "cassettes": cassettes, "set": {"path": set_dir.as_posix(), "sha256": evalset.set_hash(set_dir),
                                           "attack_version": data["attack_version"], "entries": len(entries),
                                           "by_status": by_status},
         "model": {"requested": ctx.model, "served": sorted(served)}, "prompt_versions": prompt_versions,
