@@ -8,6 +8,8 @@ the section whose heading matches the tag (spec 017 AC-7), so rename
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-15
+
 The first release, v0.1: Windows credential access (TA0006), milestones M1–M4.
 
 ### Added
