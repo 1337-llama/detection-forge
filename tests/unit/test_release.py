@@ -203,6 +203,7 @@ def test_tagged_commit_must_be_on_main(rel):
 def test_pre_0_1_needs_no_report(rel, capsys):
     (rel / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "0.0.9"\n')
     (rel / "forge/__init__.py").write_text('__version__ = "0.0.9"\n')
+    (rel / "CHANGELOG.md").write_text("## [0.0.9]\n- agent quality is not measured\n")
     assert check.main(["x", "v0.0.9", str(rel)]) == 0
     assert capsys.readouterr().out == ""
 
@@ -227,8 +228,17 @@ def test_report_rejections(rel, over, why):
     assert check.reject_reason(_report(rel), p, rel, schema) is None
 
 
-def test_newest_valid_report_is_chosen(rel, capsys):
+def test_no_report_needs_the_unmeasured_marker(rel, capsys):  # D-35
     assert check.main(["x", "v0.1.0", str(rel)]) == 1
+    assert "agent quality is not measured" in capsys.readouterr().err
+    (rel / "CHANGELOG.md").write_text("## [0.1.0]\n- Note: agent quality is not measured.\n")
+    assert check.main(["x", "v0.1.0", str(rel)]) == 0
+    assert capsys.readouterr().out == ""
+    (rel / "CHANGELOG.md").write_text("## [0.1.0]\n- x\n\n## [0.0.9]\n- agent quality is not measured\n")
+    assert check.main(["x", "v0.1.0", str(rel)]) == 1  # the marker must be in this version's section
+
+
+def test_newest_valid_report_is_chosen(rel, capsys):
     _write(rel, "a", _report(rel, cassettes=True, generated_at="2026-12-22T00:00:00Z"))
     _write(rel, "b", _report(rel, generated_at="2026-12-21T00:00:00Z"), md=False)
     (rel / "agent/eval/reports/c.json").write_text("{not json")

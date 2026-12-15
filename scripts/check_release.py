@@ -5,8 +5,12 @@ Run from a full clone (fetch-depth 0) checked out at the tagged commit.
 
 AC-2: <tag> must be "v" + the version in pyproject.toml and forge/__init__.py,
 and HEAD must be an ancestor of origin/main.
-AC-4: for 0.1.0 and later, prints the path of the newest eval report that is
-evidence of a real run; exits 1 if there is none.
+AC-4 (amended by D-35): the eval report is optional. With no report JSON in
+agent/eval/reports/, nothing is printed and the release ships without one. If
+report JSONs exist, the newest one that is evidence of a real run is printed;
+if none of them is, exit 1, so a replayed or partial run is never shipped.
+Without a report, the version's CHANGELOG.md section must contain the marker
+phrase "agent quality is not measured".
 """
 from __future__ import annotations
 
@@ -25,6 +29,7 @@ SCHEMA = Path("agent/schemas/eval_report.schema.json")
 SET_DIR = Path("agent/eval/benchmarks/v1")
 MIN_SCORED = 15
 MAIN = "origin/main"
+UNMEASURED = "agent quality is not measured"  # D-35 marker for a release without an eval report
 SAFE_PATH = re.compile(r"[A-Za-z0-9._/-]+")
 
 
@@ -46,6 +51,14 @@ def versions(root: Path) -> tuple[str, str]:
     return py, m.group(1) if m else ""
 
 
+def changelog_section(root: Path, version: str) -> str:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from release_notes import section
+
+    path = root / "CHANGELOG.md"
+    return (section(path.read_text(encoding="utf-8"), version) or "") if path.is_file() else ""
+
+
 def check_tag(tag: str, root: Path, main: str = MAIN) -> str:
     py, init = versions(root)
     if tag != f"v{py}" or py != init:
@@ -53,10 +66,6 @@ def check_tag(tag: str, root: Path, main: str = MAIN) -> str:
     if not is_ancestor(root, "HEAD", main):
         raise ReleaseError(f"the tagged commit is not on {main}; release only reviewed, merged code")
     return py
-
-
-def _key(v: str) -> tuple[int, ...]:
-    return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
 
 
 def reject_reason(doc: dict, path: Path, root: Path, schema: dict) -> str | None:
@@ -87,7 +96,7 @@ def reject_reason(doc: dict, path: Path, root: Path, schema: dict) -> str | None
     return None
 
 
-def eval_report(root: Path) -> Path:
+def eval_report(root: Path) -> Path | None:
     schema = json.loads((root / SCHEMA).read_text(encoding="utf-8"))
     best: tuple[str, Path] | None = None
     reasons = []
@@ -105,7 +114,9 @@ def eval_report(root: Path) -> Path:
         if best is None or stamp > best[0]:
             best = (stamp, p)
     if best is None:
-        detail = "; ".join(reasons) or "none found"
+        if not reasons:
+            return None  # no report at all: allowed (D-35)
+        detail = "; ".join(reasons)
         raise ReleaseError(f"no eval report in {REPORTS}/ is release evidence ({detail}); see spec 013 T7")
     return best[1]
 
@@ -117,8 +128,12 @@ def main(argv: list[str]) -> int:
     root = Path(argv[2]) if len(argv) == 3 else Path(".")
     try:
         version = check_tag(argv[1], root)
-        if _key(version) >= (0, 1, 0):
-            rel = eval_report(root).relative_to(root).as_posix()
+        report = eval_report(root)
+        if report is None and UNMEASURED not in changelog_section(root, version):
+            raise ReleaseError(f"no eval report, so the CHANGELOG.md section for {version} must say "
+                               f"{UNMEASURED!r} (D-35)")
+        if report is not None:
+            rel = report.relative_to(root).as_posix()
             if not SAFE_PATH.fullmatch(rel):  # it goes into GITHUB_OUTPUT and a shell command
                 raise ReleaseError(f"report path {rel!r} has characters outside [A-Za-z0-9._/-]")
             print(rel)
