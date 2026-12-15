@@ -26,3 +26,9 @@ The first release, v0.1: Windows credential access (TA0006), milestones M1–M4.
 - `forge agent eval`, which scores the agent on a benchmark set generated from ATT&CK citations, with held-out fixtures and Wilson intervals (spec 013).
 - A release workflow that builds a draft release with the wheel, coverage layer, eval report, CycloneDX SBOM, checksums and (once public) provenance attestations (spec 017).
 - `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue forms and a PR template.
+
+### Known limitations
+- **The agent is unmeasured in this release.** It ships with its eval harness but without a live eval report, because no model API budget was spent for v0.1 (DESIGN.md D-35). No claim about extraction or authoring quality is made.
+- The agent's API cassettes for specs 010 and 011 are partly hand-written (refusal and fallback shapes only), and its GitHub App identity (spec 012) isn't set up yet.
+- The sabotage gate's signed-acknowledgement path hasn't had its end-to-end evidence run yet (spec 009 T8).
+- Windows credential access only (TA0006); Linux and lab automation are v0.2.
