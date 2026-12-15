@@ -9,6 +9,8 @@ AC-4 (amended by D-35): the eval report is optional. With no report JSON in
 agent/eval/reports/, nothing is printed and the release ships without one. If
 report JSONs exist, the newest one that is evidence of a real run is printed;
 if none of them is, exit 1, so a replayed or partial run is never shipped.
+Without a report, the version's CHANGELOG.md section must contain the marker
+phrase "agent quality is not measured".
 """
 from __future__ import annotations
 
@@ -27,6 +29,7 @@ SCHEMA = Path("agent/schemas/eval_report.schema.json")
 SET_DIR = Path("agent/eval/benchmarks/v1")
 MIN_SCORED = 15
 MAIN = "origin/main"
+UNMEASURED = "agent quality is not measured"  # D-35 marker for a release without an eval report
 SAFE_PATH = re.compile(r"[A-Za-z0-9._/-]+")
 
 
@@ -46,6 +49,14 @@ def versions(root: Path) -> tuple[str, str]:
     py = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     m = re.search(r'^__version__ = "([^"]+)"$', (root / "forge/__init__.py").read_text(encoding="utf-8"), re.M)
     return py, m.group(1) if m else ""
+
+
+def changelog_section(root: Path, version: str) -> str:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from release_notes import section
+
+    path = root / "CHANGELOG.md"
+    return (section(path.read_text(encoding="utf-8"), version) or "") if path.is_file() else ""
 
 
 def check_tag(tag: str, root: Path, main: str = MAIN) -> str:
@@ -116,8 +127,11 @@ def main(argv: list[str]) -> int:
         return 2
     root = Path(argv[2]) if len(argv) == 3 else Path(".")
     try:
-        check_tag(argv[1], root)
+        version = check_tag(argv[1], root)
         report = eval_report(root)
+        if report is None and UNMEASURED not in changelog_section(root, version):
+            raise ReleaseError(f"no eval report, so the CHANGELOG.md section for {version} must say "
+                               f"{UNMEASURED!r} (D-35)")
         if report is not None:
             rel = report.relative_to(root).as_posix()
             if not SAFE_PATH.fullmatch(rel):  # it goes into GITHUB_OUTPUT and a shell command

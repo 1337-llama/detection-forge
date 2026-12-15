@@ -5,7 +5,7 @@
 |---|---|
 | Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
 | Version | 1.19 |
-| Last updated | 2026-12-13 |
+| Last updated | 2026-12-15 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
 

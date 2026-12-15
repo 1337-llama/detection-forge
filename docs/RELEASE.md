@@ -5,7 +5,7 @@ The release workflow (`.github/workflows/release.yml`, spec 017) builds a **draf
 ## Before the first release (once)
 
 1. Apply the tag ruleset and enable private vulnerability reporting ([repo-settings.md](repo-settings.md)).
-2. Optional (D-35): run the agent eval (spec 013 T7: `forge agent eval pin`, `fetch-heldout`, then `run` **without** `--cassettes`, which needs a model API key) and commit the report JSON and Markdown under `agent/eval/reports/` through a normal PR. Without a report the release ships anyway, and its changelog section must say the agent is unmeasured. A report that exists but isn't a live, complete run fails the release.
+2. Optional (D-35): run the agent eval (spec 013 T7: `forge agent eval pin`, `fetch-heldout`, then `run` **without** `--cassettes`, which needs a model API key) and commit the report JSON and Markdown under `agent/eval/reports/` through a normal PR. Without a report the release ships anyway, but its changelog section must contain the exact phrase `agent quality is not measured`, or the build fails. A report that exists but isn't a live, complete run fails the release.
 
 ## Each release
 
