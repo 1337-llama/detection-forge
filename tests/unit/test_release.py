@@ -227,8 +227,12 @@ def test_report_rejections(rel, over, why):
     assert check.reject_reason(_report(rel), p, rel, schema) is None
 
 
+def test_no_report_is_allowed(rel, capsys):  # D-35
+    assert check.main(["x", "v0.1.0", str(rel)]) == 0
+    assert capsys.readouterr().out == ""
+
+
 def test_newest_valid_report_is_chosen(rel, capsys):
-    assert check.main(["x", "v0.1.0", str(rel)]) == 1
     _write(rel, "a", _report(rel, cassettes=True, generated_at="2026-12-22T00:00:00Z"))
     _write(rel, "b", _report(rel, generated_at="2026-12-21T00:00:00Z"), md=False)
     (rel / "agent/eval/reports/c.json").write_text("{not json")

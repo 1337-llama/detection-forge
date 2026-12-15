@@ -4,7 +4,7 @@
 | Field | Value |
 |---|---|
 | Status | **Approved** (maintainer approved by merging PR #2 on 2026-12-09) |
-| Version | 1.18 |
+| Version | 1.19 |
 | Last updated | 2026-12-13 |
 | Idea brief | [IDEA.md](IDEA.md) (Ready for design) |
 | Reviewers | Staff detection engineer, platform/CI engineer, ML engineer (roles; see §16) |
@@ -14,6 +14,7 @@
 |---|---|---|
 | 0.1 | 2026-11-25 | Initial skeleton with seeded repo layout, test format, agent loop, and threat model starters |
 | 1.0 | 2026-12-09 | All sections written; MVP narrowed to Windows credential access; decisions proposed in ADR-0001 to ADR-0005; VERIFY items resolved; self-review in §16 |
+| 1.19 | 2026-12-15 | §11, §12, §14: the maintainer chose not to spend on the model API for v0.1, so the release ships the eval harness without a live report, says so in its notes, and M4's exit criterion changes to match (D-35, amends spec 017 AC-4) |
 | 1.18 | 2026-12-13 | §11, §14, §15: spec 017 written; the v0.1 release is built from a maintainer-pushed tag into a draft release with checksums, a CycloneDX SBOM and (once public) provenance attestations; a person publishes it (D-34) |
 | 1.17 | 2026-12-13 | §5.6, §8.4, §14, §15: spec 013 written; benchmark labels come from ATT&CK relationship references with code-driven selection (D-30); reports are pinned by hash and never committed (D-31); held-out fixtures are `splunk/attack_data` pointers cached outside the repository, and isolation is a sparse worktree now that there is no container (D-32, amends §5.6); metrics are micro-averaged with Wilson intervals (D-33) |
 | 1.16 | 2026-12-12 | §14: the maintainer chose the GitHub App identity for the agent; `forge agent` mints the App's installation token itself with `cryptography` (D-29, spec 012 AC-13) |
@@ -425,7 +426,7 @@ If extraction or authoring fails, the agent opens an issue with the validated ex
 | `backend.yml` | schedule, label, `pipelines/` paths | `contents: read` | No secrets needed |
 | `publish-coverage.yml` | push to `main` | `contents: read` | Trusted code only; uploads an artifact. Adds `pages: write` and `id-token: write` only when Pages publishing is enabled (D-14) |
 | `release.yml` | push of a `v*.*.*` tag | workflow `{}`; `build` job `contents: read`; `attest` job `id-token: write`, `attestations: write`, `artifact-metadata: write`; `release` job `contents: write` | Tags are limited to the maintainer by a ruleset and must point at a commit on `main`; the jobs with write permissions or the OIDC token check out no code and run no dependencies; creates a **draft** release, never publishes (D-34) |
-- Release (v0.1): tagged GitHub release with the package wheel, the coverage layer, and the eval report, plus a CycloneDX SBOM (T-08), `SHA256SUMS`, and build provenance attestations once the repository is public ([spec 017](specs/017-release/spec.md), D-34). The reusable GitHub Action and Vagrant/Terraform lab are v0.2.
+- Release (v0.1): tagged GitHub release with the package wheel, the coverage layer, and the eval report when one exists (D-35), plus a CycloneDX SBOM (T-08), `SHA256SUMS`, and build provenance attestations once the repository is public ([spec 017](specs/017-release/spec.md), D-34). The reusable GitHub Action and Vagrant/Terraform lab are v0.2.
 
 ## 12. Milestones and roadmap
 | Milestone | Scope | Specs | Exit criteria |
@@ -434,7 +435,7 @@ If extraction or authoring fails, the agent opens an issue with the validated ex
 | M1 | Skeleton, lint, convert, CI | 001–003 | Green CI on 5 seed rules; PR comment posted |
 | M2 | Test format, fixtures, fast tier, 15 rules | 004–006 | 100% of rules with TP + benign TN |
 | M3 | Backend tier, differential tests, coverage, sabotage check | 007–009 | Nightly run green; layer published |
-| M4 | Agent v0 + eval; **v0.1 release** | 010–013, 017 | Eval report published |
+| M4 | Agent v0 + eval; **v0.1 release** | 010–013, 017 | Release published; eval harness shipped, first live eval report deferred (D-35) |
 | M5 | Lab automation, backtesting, Linux persistence | 014–015 | ≥ 80% of test/stable rules validated |
 | M6 | Mutation tests, MCP Bulwark integration; **v0.2 release** | 016 | Robustness report |
 
@@ -488,6 +489,7 @@ Decisions D-01 to D-11 were approved by the maintainer with the design on 2026-1
 | D-32 | Held-out TP fixtures are pointers to `splunk/attack_data` files not used under `fixtures/`, fetched into the user cache outside the repository; the authoring worktree is sparse without `agent/eval/` (amends §5.6, since D-25 removed the container) | The agent has no tools and code builds every prompt, so isolation is a code property, and a test checks it. Alternative: commit held-out JSONL (rejected: one `git grep` away from any future tool-using step) | — | 2026-12-13 |
 | D-33 | Eval metrics are micro-averaged over technique labels or rules, each with numerator, denominator and a Wilson 95% interval; zero denominators are `n/a` | Honest at n=20: Wilson behaves at small n and near 0 or 1, where the normal approximation doesn't. Alternative: bootstrap intervals (deferred: needs more reports to mean much) | — | 2026-12-13 |
 | D-34 | The release workflow creates a draft release from a maintainer-pushed tag; it never publishes, bumps the version or tags | A human reads the assets and notes before anything is public, and the version bump touches `uv.lock`, a sabotage-gate matcher path. Alternative: publish from CI (rejected: a mistaken tag would go public with no review) | — | 2026-12-13 |
+| D-35 | v0.1 ships without a live agent eval report; the release workflow accepts no report but still rejects a replayed or partial one, and the release notes state that the agent is unmeasured | The maintainer chose not to spend on the model API for v0.1. Shipping the deterministic core (rules, tests, coverage, gate) now is worth more than waiting, as long as nothing claims agent quality that wasn't measured. Alternatives: hold v0.1 for the report (rejected: no budget); ship a cassette-replay report (rejected: replays measure nothing, T-12 spirit) | — | 2026-12-15 |
 
 ## 15. Spec backlog
 | Spec | Title | Traces to | Milestone |

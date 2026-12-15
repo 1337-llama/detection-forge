@@ -5,8 +5,10 @@ Run from a full clone (fetch-depth 0) checked out at the tagged commit.
 
 AC-2: <tag> must be "v" + the version in pyproject.toml and forge/__init__.py,
 and HEAD must be an ancestor of origin/main.
-AC-4: for 0.1.0 and later, prints the path of the newest eval report that is
-evidence of a real run; exits 1 if there is none.
+AC-4 (amended by D-35): the eval report is optional. With no report JSON in
+agent/eval/reports/, nothing is printed and the release ships without one. If
+report JSONs exist, the newest one that is evidence of a real run is printed;
+if none of them is, exit 1, so a replayed or partial run is never shipped.
 """
 from __future__ import annotations
 
@@ -55,10 +57,6 @@ def check_tag(tag: str, root: Path, main: str = MAIN) -> str:
     return py
 
 
-def _key(v: str) -> tuple[int, ...]:
-    return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
-
-
 def reject_reason(doc: dict, path: Path, root: Path, schema: dict) -> str | None:
     """None if the report is evidence of a real, complete run on the v1 set (AC-4)."""
     try:
@@ -87,7 +85,7 @@ def reject_reason(doc: dict, path: Path, root: Path, schema: dict) -> str | None
     return None
 
 
-def eval_report(root: Path) -> Path:
+def eval_report(root: Path) -> Path | None:
     schema = json.loads((root / SCHEMA).read_text(encoding="utf-8"))
     best: tuple[str, Path] | None = None
     reasons = []
@@ -105,7 +103,9 @@ def eval_report(root: Path) -> Path:
         if best is None or stamp > best[0]:
             best = (stamp, p)
     if best is None:
-        detail = "; ".join(reasons) or "none found"
+        if not reasons:
+            return None  # no report at all: allowed (D-35)
+        detail = "; ".join(reasons)
         raise ReleaseError(f"no eval report in {REPORTS}/ is release evidence ({detail}); see spec 013 T7")
     return best[1]
 
@@ -116,9 +116,10 @@ def main(argv: list[str]) -> int:
         return 2
     root = Path(argv[2]) if len(argv) == 3 else Path(".")
     try:
-        version = check_tag(argv[1], root)
-        if _key(version) >= (0, 1, 0):
-            rel = eval_report(root).relative_to(root).as_posix()
+        check_tag(argv[1], root)
+        report = eval_report(root)
+        if report is not None:
+            rel = report.relative_to(root).as_posix()
             if not SAFE_PATH.fullmatch(rel):  # it goes into GITHUB_OUTPUT and a shell command
                 raise ReleaseError(f"report path {rel!r} has characters outside [A-Za-z0-9._/-]")
             print(rel)
