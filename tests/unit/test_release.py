@@ -120,9 +120,13 @@ def test_release_notes_section(tmp_path, capsys):
     assert notes.main(["x", "9.9.9", str(f)]) == 1
 
 
-def test_repo_changelog_has_unreleased():
+def test_repo_changelog_covers_current_version():
+    import tomllib
+
     text = (REPO / "CHANGELOG.md").read_text()
-    assert notes.section(text, "Unreleased")
+    version = tomllib.loads((REPO / "pyproject.toml").read_text())["project"]["version"]
+    assert "## [Unreleased]" in text
+    assert notes.section(text, version) or notes.section(text, "Unreleased")
 
 
 # --- AC-2, AC-4: preconditions -------------------------------------------------------------

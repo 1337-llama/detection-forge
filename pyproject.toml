@@ -1,6 +1,6 @@
 [project]
 name = "detection-forge"
-version = "0.0.1"
+version = "0.1.0"
 description = "Detection-as-code: Sigma rules tested in CI against real attack telemetry."
 readme = "README.md"
 license = "Apache-2.0"
