@@ -24,11 +24,11 @@ The first release, v0.1: Windows credential access (TA0006), milestones M1–M4.
 - A sabotage gate that blocks narrowing changes to rules and test tooling until the maintainer acknowledges them with a signed commit, plus promotion checks (spec 009, ADR-0007).
 - An AI agent that extracts techniques from a threat report (spec 010), drafts rules with tests through a tool-less structured call (spec 011), and opens pull requests through a GitHub App limited to this repository (spec 012). Agent output is always `experimental` and is never merged automatically.
 - `forge agent eval`, which scores the agent on a benchmark set generated from ATT&CK citations, with held-out fixtures and Wilson intervals (spec 013).
-- A release workflow that builds a draft release with the wheel, coverage layer, eval report, CycloneDX SBOM, checksums and (once public) provenance attestations (spec 017).
+- A release workflow that builds a draft release with the wheel, coverage layer, eval report (when one exists), CycloneDX SBOM, checksums and (once public) provenance attestations (spec 017).
 - `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue forms and a PR template.
 
 ### Known limitations
-- **The agent is unmeasured in this release.** It ships with its eval harness but without a live eval report, because no model API budget was spent for v0.1 (DESIGN.md D-35). No claim about extraction or authoring quality is made.
-- The agent's API cassettes for specs 010 and 011 are partly hand-written (refusal and fallback shapes only), and its GitHub App identity (spec 012) isn't set up yet.
+- **Agent quality is not measured in this release.** The agent ships with its eval harness but without a live eval report, because no model API budget was spent for v0.1 (DESIGN.md D-35): agent quality is not measured, and no claim about extraction or authoring quality is made.
+- Real-API cassettes for specs 010 and 011 haven't been recorded; the tests use only hand-written refusal and fallback shapes and stub clients. The agent's GitHub App identity (spec 012) isn't set up yet.
 - The sabotage gate's signed-acknowledgement path hasn't had its end-to-end evidence run yet (spec 009 T8).
 - Windows credential access only (TA0006); Linux and lab automation are v0.2.
