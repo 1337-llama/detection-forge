@@ -5,7 +5,7 @@ The release workflow (`.github/workflows/release.yml`, spec 017) builds a **draf
 ## Before the first release (once)
 
 1. Apply the tag ruleset and enable private vulnerability reporting ([repo-settings.md](repo-settings.md)).
-2. Finish the maintainer tasks the release depends on: spec 009 T8, the spec 010 and 011 cassettes, the spec 012 GitHub App, and spec 013 T7 (`forge agent eval pin`, `fetch-heldout`, then `run` **without** `--cassettes`). Commit the report JSON and Markdown under `agent/eval/reports/` through a normal PR.
+2. Optional (D-35): run the agent eval (spec 013 T7: `forge agent eval pin`, `fetch-heldout`, then `run` **without** `--cassettes`, which needs a model API key) and commit the report JSON and Markdown under `agent/eval/reports/` through a normal PR. Without a report the release ships anyway, but its changelog section must contain the exact phrase `agent quality is not measured`, or the build fails. A report that exists but isn't a live, complete run fails the release.
 
 ## Each release
 
@@ -16,8 +16,8 @@ The release workflow (`.github/workflows/release.yml`, spec 017) builds a **draf
    git tag -s vX.Y.Z -m "Detection Forge vX.Y.Z"
    git push origin vX.Y.Z
    ```
-3. **Wait for `release`.** The `build` job fails, and nothing is drafted, if the tag doesn't match both version strings, if the tagged commit isn't on `main`, if there's no changelog section, if a test fails, or (for 0.1.0 and later) if there's no eval report from a live, complete run on the v1 set.
-4. **Review the draft** under Releases. Check that the assets are the sdist, wheel, SBOM (`.cdx.json`), coverage layer and summary, eval report JSON and Markdown, and `SHA256SUMS`. Check that the notes are the changelog section.
+3. **Wait for `release`.** The `build` job fails, and nothing is drafted, if the tag doesn't match both version strings, if the tagged commit isn't on `main`, if there's no changelog section, if a test fails, or if `agent/eval/reports/` has report files and none is a live, complete run on the v1 set.
+4. **Review the draft** under Releases. Check that the assets are the sdist, wheel, SBOM (`.cdx.json`), coverage layer and summary, eval report JSON and Markdown (when one exists), and `SHA256SUMS`. Check that the notes are the changelog section.
 5. **Verify** a downloaded asset:
    ```bash
    sha256sum -c SHA256SUMS
